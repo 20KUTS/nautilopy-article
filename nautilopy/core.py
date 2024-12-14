@@ -2936,7 +2936,7 @@ def f_animation_AUV_micron_trajectory(m_interp_pos_micron_final: np.ndarray,
     h_fig = plt.figure(figsize=(16, 9), facecolor='white')
 
     # Load the image
-    h_im = Image.open("./img/CavesGoogleEarth2.jpg")
+    h_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
     t_resize = (800, 600)
     h_im = h_im.resize(t_resize)
 
@@ -3163,7 +3163,7 @@ def f_micron_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 
     """
     # Load and resize the image
-    m_im = Image.open("./img/CavesGoogleEarth2.jpg")
+    m_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
     t_resize = (800, 600)
     m_im = m_im.resize(t_resize)
 
@@ -3357,7 +3357,7 @@ def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 
     """
     # Load and resize the image
-    m_im = Image.open("./img/CavesGoogleEarth2.jpg")
+    m_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
     t_resize = (800, 600)
     m_im = m_im.resize(t_resize)
 

@@ -97,7 +97,7 @@ import shutil
 
 # %% ../nbs/00_core.ipynb 9
 def f_template_function(s_param1: str, d_param2: int, m_param3: np.ndarray) -> List[float]:
-    """
+    r"""
     Template function demonstrating coding rules, docstring format, and best practices.
     
     ::: {.callout-note}
@@ -206,7 +206,7 @@ def f_template_function(s_param1: str, d_param2: int, m_param3: np.ndarray) -> L
 
 # %% ../nbs/00_core.ipynb 11
 def f_q2rollPitchYaw(v_quaternion: np.ndarray) -> Tuple[float, float, float]:
-    """
+    r"""
     Convert quaternion to roll, pitch, and yaw (Euler angles) using the 3-2-1 sequence. 
     
     ::: {.callout-note}
@@ -374,7 +374,7 @@ d_roll_ex, d_pitch_ex, d_yaw_ex = f_q2rollPitchYaw(v_quat_example)
 
 # %% ../nbs/00_core.ipynb 15
 def f_rollPitchYaw2q(d_roll: float, d_pitch: float, d_yaw: float) -> Tuple[float, float, float, float]:
-    """
+    r"""
     Convert roll, pitch, and yaw angles (in radians) to a quaternion using the 3-2-1 sequence.
     
     ::: {.callout-note}
@@ -481,7 +481,7 @@ v_quat_ex = f_rollPitchYaw2q(d_roll_ex, d_pitch_ex, d_yaw_ex)
 # %% ../nbs/00_core.ipynb 17
 def f_nav2target_pos(m_position: np.ndarray, m_YawPitchRoll: np.ndarray, m_estimated_ranges: np.ndarray, 
                      d_angle_rad: float) -> np.ndarray:
-    """
+    r"""
     Calculate the target's position in global coordinates based on local sensor information.
     
     ::: {.callout-note}
@@ -602,7 +602,7 @@ def f_nav2target_pos(m_position: np.ndarray, m_YawPitchRoll: np.ndarray, m_estim
 
 # %% ../nbs/00_core.ipynb 19
 def f_hyster(m_image: np.ndarray, d_low: float, d_high: float, d_overlap: float = 0.5, d_window_size: int = 100) -> np.ndarray:
-    """
+    r"""
     Apply hysteresis thresholding to an image with window-based processing.
     
     ::: {.callout-note}
@@ -699,7 +699,7 @@ def f_hyster(m_image: np.ndarray, d_low: float, d_high: float, d_overlap: float 
 
 # %% ../nbs/00_core.ipynb 21
 def f_save(s_filename: str, dic_globals: dict, *l_args: str) -> None:
-    """
+    r"""
     Save specified variables from the global dictionary to a pickle file.
     
     ::: {.callout-note}
@@ -775,7 +775,7 @@ def f_save(s_filename: str, dic_globals: dict, *l_args: str) -> None:
 
 # %% ../nbs/00_core.ipynb 22
 def f_load(s_filename: str, dic_globals: dict) -> None:
-    """
+    r"""
     Load variables from a pickle file and update the provided global dictionary.
     
     ::: {.callout-note}
@@ -842,7 +842,7 @@ def f_load(s_filename: str, dic_globals: dict) -> None:
 
 # %% ../nbs/00_core.ipynb 23
 def f_generate_unique_filename(s_directory: str) -> str:
-    """
+    r"""
     Generate a unique filename that does not already exist in the current directory.
     
     ::: {.callout-note}
@@ -923,7 +923,7 @@ def f_generate_unique_filename(s_directory: str) -> str:
 
 # %% ../nbs/00_core.ipynb 24
 def f_save_var(s_directory: str, dic_globals: dict, *l_args: str) -> None:
-    """
+    r"""
     Save specified variables from the global dictionary to individual pickle files in a unique directory.
     
     ::: {.callout-note}
@@ -1013,7 +1013,7 @@ def f_save_var(s_directory: str, dic_globals: dict, *l_args: str) -> None:
 
 # %% ../nbs/00_core.ipynb 25
 def f_load_var(s_path: str, d_glob: Dict, l_var: Optional[List[str]] = None, b_verbose=False) -> None:
-    """
+    r"""
     Load variables from pickle files into the global namespace.
     
     ::: {.callout-note}
@@ -1084,7 +1084,7 @@ def f_load_var(s_path: str, d_glob: Dict, l_var: Optional[List[str]] = None, b_v
 # %% ../nbs/00_core.ipynb 27
 def f_pointCloud(m_pos: np.ndarray, m_ypr: np.ndarray, m_sonar: np.ndarray, v_angle: np.ndarray, 
                  d_max_range: float, d_thresh: float = 0, b_return_intensity: bool = False) -> Union[np.ndarray, Tuple[np.ndarray, List[np.ndarray]]]:
-    """
+    r"""
     Create a 3D point cloud from sensor data, typically used in underwater sonar applications.
     
     ::: {.callout-note}
@@ -1200,7 +1200,7 @@ def f_pointCloud(m_pos: np.ndarray, m_ypr: np.ndarray, m_sonar: np.ndarray, v_an
 
 # %% ../nbs/00_core.ipynb 31
 def f_plot_rotated_axes(h_ax: plt.Axes, r_rotation: R, s_name: Optional[str] = None, t_offset: Tuple[float, float, float] = (0, 0, 0), d_scale: float = 1) -> None:
-    """
+    r"""
     Plot rotated coordinate axes on a 3D plot based on a given rotation.
     
     ::: {.callout-note}
@@ -1299,7 +1299,7 @@ def f_plot_rotated_axes(h_ax: plt.Axes, r_rotation: R, s_name: Optional[str] = N
 
 # %% ../nbs/00_core.ipynb 32
 def f_plot_3d_trajectory(ax: plt.Axes, m_trajectory: np.ndarray, s_color: str = 'purple') -> None:
-    """
+    r"""
     Plot a 3D trajectory on the specified axes, highlighting start and endpoints.
 
     **Parameters**  
@@ -1382,7 +1382,7 @@ def f_plot_3d_trajectory(ax: plt.Axes, m_trajectory: np.ndarray, s_color: str = 
 
 # %% ../nbs/00_core.ipynb 33
 def f_image_grid(l_imgs_path: List[str], d_max_nrow: int = 4, d_max_ncol: int = 5) -> None:
-    """
+    r"""
     Load and display images in a grid layout from a list of image file paths.
     
     ::: {.callout-note}
@@ -1496,7 +1496,7 @@ def f_image_grid(l_imgs_path: List[str], d_max_nrow: int = 4, d_max_ncol: int = 
 
 # %% ../nbs/00_core.ipynb 35
 def f_plot_auv_orientation_subplots(m_pos_auv: np.ndarray, m_ypr: np.ndarray) -> None:
-    """
+    r"""
     Plot AUV orientation with different view angles in a 2x2 subplot layout.
     
     ::: {.callout-note}
@@ -1615,7 +1615,7 @@ def f_plot_auv_orientation_subplots(m_pos_auv: np.ndarray, m_ypr: np.ndarray) ->
 
 # %% ../nbs/00_core.ipynb 36
 def f_plot_auv_orientation_trajectory(m_pos_auv: np.ndarray, m_ypr: np.ndarray) -> None:
-    """
+    r"""
     Plot AUV orientation over trajectory using interactive widgets.
     
     ::: {.callout-note}
@@ -1749,7 +1749,7 @@ def f_plot_auv_orientation_trajectory(m_pos_auv: np.ndarray, m_ypr: np.ndarray) 
 
 # %% ../nbs/00_core.ipynb 37
 def f_create_auv_orientation_animation_plotly(m_pos_auv: np.ndarray, m_ypr: np.ndarray, v_timestamp_nav: np.ndarray) -> go.Figure:
-    """
+    r"""
     Create a 3D trajectory animation with animated reference axes.
     
     ::: {.callout-note}
@@ -1814,7 +1814,7 @@ def f_create_auv_orientation_animation_plotly(m_pos_auv: np.ndarray, m_ypr: np.n
 
 # %% ../nbs/00_core.ipynb 38
 def f_add_trajectory_traces(h_fig: go.Figure, m_trajectory: np.ndarray) -> None:
-    """
+    r"""
     Add trajectory, start, and end point traces to the figure.
     
     ::: {.callout-note}
@@ -1856,7 +1856,7 @@ def f_add_trajectory_traces(h_fig: go.Figure, m_trajectory: np.ndarray) -> None:
 
 # %% ../nbs/00_core.ipynb 39
 def f_create_axes(t_position: Tuple[float, float, float], r_rotation: R, d_scale: float = 4) -> List[go.Scatter3d]:
-    """
+    r"""
     Create 3D axes at a given position and orientation.
     
     ::: {.callout-note}
@@ -1904,7 +1904,7 @@ def f_create_axes(t_position: Tuple[float, float, float], r_rotation: R, d_scale
 
 # %% ../nbs/00_core.ipynb 40
 def f_add_bounding_box(h_fig: go.Figure, m_trajectory: np.ndarray) -> None:
-    """
+    r"""
     Calculate and add bounding box to the figure.
     
     ::: {.callout-note}
@@ -1947,7 +1947,7 @@ def f_add_bounding_box(h_fig: go.Figure, m_trajectory: np.ndarray) -> None:
 
 # %% ../nbs/00_core.ipynb 41
 def f_add_initial_position_and_axes(h_fig: go.Figure, m_trajectory: np.ndarray, m_ypr: np.ndarray) -> None:
-    """
+    r"""
     Add initial position and axes to the figure.
     
     ::: {.callout-note}
@@ -1985,7 +1985,7 @@ def f_add_initial_position_and_axes(h_fig: go.Figure, m_trajectory: np.ndarray, 
 
 # %% ../nbs/00_core.ipynb 42
 def f_add_animation_frames(h_fig: go.Figure, m_trajectory: np.ndarray, m_ypr: np.ndarray) -> None:
-    """
+    r"""
     Create and add animation frames to the figure.
     
     ::: {.callout-note}
@@ -2028,7 +2028,7 @@ def f_add_animation_frames(h_fig: go.Figure, m_trajectory: np.ndarray, m_ypr: np
 
 # %% ../nbs/00_core.ipynb 44
 def f_update_layout(h_fig: go.Figure, m_trajectory: np.ndarray, v_timestamp_nav: np.ndarray) -> None:
-    """
+    r"""
     Update the layout of the figure with animation controls.
     
     ::: {.callout-note}
@@ -2089,7 +2089,7 @@ def f_update_layout(h_fig: go.Figure, m_trajectory: np.ndarray, v_timestamp_nav:
 
 # %% ../nbs/00_core.ipynb 46
 def f_create_auv_orientation_animation(m_pos_auv: np.ndarray, m_ypr: np.ndarray) -> FuncAnimation:
-    """
+    r"""
     Create an animation of AUV orientation over its trajectory.
     
     ::: {.callout-note}
@@ -2230,7 +2230,7 @@ def f_create_auv_orientation_animation(m_pos_auv: np.ndarray, m_ypr: np.ndarray)
 
 # %% ../nbs/00_core.ipynb 47
 def f_plot_polar_sonar_seaking(m_sonar: np.ndarray, v_angle: np.ndarray) -> None:
-    """
+    r"""
     Plot the polar view of sonar data from a SeaKing sonar or similar device.
     
     ::: {.callout-note}
@@ -2330,7 +2330,7 @@ def f_plot_polar_sonar_seaking(m_sonar: np.ndarray, v_angle: np.ndarray) -> None
 
 # %% ../nbs/00_core.ipynb 48
 def f_plot_polar_sonar_micron(m_sonar: np.ndarray, v_angle: np.ndarray) -> None:
-    """
+    r"""
     Plot the polar view of sonar data from a Micron sonar or similar horizontal scanning device.
     
     ::: {.callout-note}
@@ -2433,7 +2433,7 @@ def f_plot_polar_sonar_micron(m_sonar: np.ndarray, v_angle: np.ndarray) -> None:
 
 # %% ../nbs/00_core.ipynb 49
 def f_plot_horizontal_sonar(m_sonar: np.ndarray, d_start_micron: int, d_image_width: int, v_range_micron: np.ndarray) -> None:
-    """
+    r"""
     Plot the horizontal sonar data in a 2D image format.
     
     ::: {.callout-note}
@@ -2530,7 +2530,7 @@ def f_plot_horizontal_sonar(m_sonar: np.ndarray, d_start_micron: int, d_image_wi
 
 # %% ../nbs/00_core.ipynb 50
 def f_plot_horizontal_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.ndarray, d_start_micron: int, d_image_width: int, v_range_micron: np.ndarray) -> None:
-    """
+    r"""
     Plot the horizontal sonar data in a 2D image format with angle information.
     
     ::: {.callout-note}
@@ -2646,7 +2646,7 @@ def f_plot_horizontal_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.nd
 
 # %% ../nbs/00_core.ipynb 51
 def f_plot_vertical_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.ndarray, d_start: int, d_image_width: int, v_range: np.ndarray) -> None:
-    """
+    r"""
     Plot the vertical sonar data in a 2D image format with angle information.
     
     ::: {.callout-note}
@@ -2764,7 +2764,7 @@ def f_plot_vertical_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.ndar
 def f_animation_AUV_micron_trajectory(m_interp_pos_micron_final: np.ndarray, 
                                       m_sonarReceivedIntensity_micron_final: np.ndarray, 
                                       v_range_micron: np.ndarray) -> animation.FuncAnimation:
-    """
+    r"""
     Create an animation of AUV trajectory along with horizontal sonar data visualization.
     
     ::: {.callout-note}
@@ -2953,7 +2953,7 @@ def f_animation_AUV_micron_trajectory(m_interp_pos_micron_final: np.ndarray,
 # %% ../nbs/00_core.ipynb 54
 def f_create_polar_sonar_animation(m_sonarReceivedIntensity_micron_final: np.ndarray, 
                                    v_angles_rad_micron_final: np.ndarray) -> animation.FuncAnimation:
-    """
+    r"""
     Create an animation of sonar data in polar view, visualizing the scanning process over time.
     
     ::: {.callout-note}
@@ -3079,7 +3079,7 @@ def f_create_polar_sonar_animation(m_sonarReceivedIntensity_micron_final: np.nda
 def f_micron_with_trajectory(m_interp_pos_micron_final: np.ndarray, 
                              m_sonarReceivedIntensity_micron_final: np.ndarray, 
                              v_range_micron: np.ndarray) -> widgets.interactive:
-    """
+    r"""
     Create an interactive visualization of AUV trajectory and sonar data.
     
     ::: {.callout-note}
@@ -3272,7 +3272,7 @@ def f_micron_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray, 
                               m_sonarReceivedIntensity_micron_final: np.ndarray, 
                               v_range_micron: np.ndarray) -> widgets.interactive:
-    """
+    r"""
     Create an interactive visualization of AUV trajectory and vertical sonar data.
     
     ::: {.callout-note}
@@ -3467,7 +3467,7 @@ def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 
 # %% ../nbs/00_core.ipynb 63
 def f_remove_macosx_folder(s_path: str) -> None:
-    """
+    r"""
     Remove the __MACOSX folder and its contents if it exists.
     
     ::: {.callout-note}
@@ -3520,7 +3520,7 @@ def f_remove_macosx_folder(s_path: str) -> None:
 
 # %% ../nbs/00_core.ipynb 64
 def f_unzip_file(s_zip_path: str, s_extract_path: str) -> None:
-    """
+    r"""
     Unzip a file from the given zip_path to the extract_path.
     
     ::: {.callout-note}
@@ -3583,7 +3583,7 @@ def f_unzip_file(s_zip_path: str, s_extract_path: str) -> None:
 
 # %% ../nbs/00_core.ipynb 67
 def f_format_time(d_timestamp: float) -> str:
-    """
+    r"""
     Convert timestamp to HH:MM:SS format.
     
     ::: {.callout-note}
@@ -3608,7 +3608,7 @@ def f_format_time(d_timestamp: float) -> str:
 
 # %% ../nbs/00_core.ipynb 68
 def f_add_packages_to_all() -> None:
-    """
+    r"""
     Add commonly used package names to the global __all__ list.
     
     ::: {.callout-note}

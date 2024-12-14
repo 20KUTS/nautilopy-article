@@ -17,5 +17,4 @@ wheels/
 .ipynb_checkpoints
 
 # Jupyter stuff
-./jupyter
-
+./jupyter/desktop-workspaces

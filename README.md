@@ -27,7 +27,7 @@ Download this repository or use:
 `git clone https://github.com/20KUTS/nautilopy-article.git`
 
 Then, open a shell (Linux), terminal (MacOS X) or command prompt (Windows) and inside the repository folder run:
-`uv run --from jupyter_code jupyter lab Nautilopy.ipynb`
+`uv run jupyter lab Nautilopy.ipynb`
 
 ## Project Overview
 

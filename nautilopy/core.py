@@ -10,7 +10,8 @@ __all__ = ['cli', 'v_quat_example', 'd_roll_ex', 'd_pitch_ex', 'd_yaw_ex', 'v_qu
            'f_update_layout', 'f_create_auv_orientation_animation', 'f_plot_polar_sonar_seaking',
            'f_plot_polar_sonar_micron', 'f_plot_horizontal_sonar', 'f_plot_horizontal_sonar_with_angles',
            'f_plot_vertical_sonar_with_angles', 'f_animation_AUV_micron_trajectory', 'f_create_polar_sonar_animation',
-           'f_micron_with_trajectory', 'f_seaking_with_trajectory', 'f_format_time', 'f_add_packages_to_all']
+           'f_micron_with_trajectory', 'f_seaking_with_trajectory', 'f_remove_macosx_folder', 'f_unzip_file',
+           'f_format_time', 'f_add_packages_to_all']
 
 # %% ../nbs/00_core.ipynb 5
 # For matrix manipulation and numerical calculations
@@ -35,8 +36,6 @@ import matplotlib.gridspec as gridspec
 import plotly.graph_objects as go
 import plotly.io as pio
 pio.renderers.default = "notebook"
-
-from IPython.display import clear_output
 
 # For image processing
 from PIL import Image
@@ -64,7 +63,7 @@ import scipy
 # import pyvista as pv
 
 # To display HTML content in Jupyter notebooks (e.g., to style output)
-from IPython.display import HTML, display
+from IPython.display import HTML, display, clear_output
 
 # For skimage filters and morphology operations
 from skimage.morphology import disk
@@ -91,6 +90,10 @@ import pickle
 
 # For time measurements
 import time
+
+# For unzipping files
+import zipfile
+import shutil
 
 # %% ../nbs/00_core.ipynb 9
 def f_template_function(s_param1: str, d_param2: int, m_param3: np.ndarray) -> List[float]:
@@ -2936,7 +2939,7 @@ def f_animation_AUV_micron_trajectory(m_interp_pos_micron_final: np.ndarray,
     h_fig = plt.figure(figsize=(16, 9), facecolor='white')
 
     # Load the image
-    h_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
+    h_im = Image.open(os.path.join('.','img','CavesGoogleEarth2.jpg'))
     t_resize = (800, 600)
     h_im = h_im.resize(t_resize)
 
@@ -3163,7 +3166,7 @@ def f_micron_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 
     """
     # Load and resize the image
-    m_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
+    m_im = Image.open(os.path.join('.','img','CavesGoogleEarth2.jpg'))
     t_resize = (800, 600)
     m_im = m_im.resize(t_resize)
 
@@ -3357,7 +3360,7 @@ def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray,
 
     """
     # Load and resize the image
-    m_im = Image.open(os.path.join(".","img","CaveGoogleEarth2.jpg"))
+    m_im = Image.open(os.path.join('.','img','CavesGoogleEarth2.jpg'))
     t_resize = (800, 600)
     m_im = m_im.resize(t_resize)
 
@@ -3463,6 +3466,122 @@ def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray,
     return h_widget_seaking_trajectory
 
 # %% ../nbs/00_core.ipynb 63
+def f_remove_macosx_folder(s_path: str) -> None:
+    """
+    Remove the __MACOSX folder and its contents if it exists.
+    
+    ::: {.callout-note}
+    This function is designed to clean up the __MACOSX folder that is often created
+    when unzipping files originating from macOS systems.
+    :::
+
+    **Parameters**  
+     \ \  - `s_path`: String representing the path where to look for the __MACOSX folder  
+
+    **Returns**  
+     \ \  None  
+
+    **Example**
+    
+    ```python
+    s_extract_path = "/path/to/extracted/folder"
+    f_remove_macosx_folder(s_extract_path)
+    ```
+    
+    ::: {.callout-tip collapse=true}
+    #### **Implementation Details**
+
+    1. The function uses `os.path.join()` to create a platform-independent path to the __MACOSX folder.
+    2. It checks for the existence of the folder using `os.path.exists()`.
+    3. If the folder exists, it uses `shutil.rmtree()` to recursively remove the folder and its contents.
+    4. Error handling is implemented to catch and report any issues during the removal process.
+    :::
+
+    **References**  
+    \ \ 1. [Python os.path module](https://docs.python.org/3/library/os.path.html)  
+    \ \ 2. [Python shutil module](https://docs.python.org/3/library/shutil.html)  
+
+    """
+    s_macosx_path = os.path.join(s_path, '__MACOSX')
+    
+    # Check if the __MACOSX folder exists
+    if os.path.exists(s_macosx_path):
+        try:
+            # Attempt to remove the __MACOSX folder and its contents
+            shutil.rmtree(s_macosx_path)
+            print(f"Successfully removed {s_macosx_path}")
+        except Exception as e:
+            # Handle any errors that occur during the removal process
+            print(f"Error removing {s_macosx_path}: {str(e)}")
+    else:
+        # Inform if the __MACOSX folder doesn't exist
+        print(f"No __MACOSX folder found in {s_path}")
+
+
+# %% ../nbs/00_core.ipynb 64
+def f_unzip_file(s_zip_path: str, s_extract_path: str) -> None:
+    """
+    Unzip a file from the given zip_path to the extract_path.
+    
+    ::: {.callout-note}
+    This function extracts the contents of a zip file to a specified directory
+    and removes the __MACOSX folder if present.
+    :::
+
+    **Parameters**  
+     \ \  - `s_zip_path`: String representing the path to the zip file  
+     \ \  - `s_extract_path`: String representing the path where the contents will be extracted  
+
+    **Returns**  
+     \ \  None  
+
+    **Example**
+    
+    ```python
+    s_zip_file = "/path/to/archive.zip"
+    s_extract_dir = "/path/to/extract/folder"
+    f_unzip_file(s_zip_file, s_extract_dir)
+    ```
+    
+    ::: {.callout-tip collapse=true}
+    #### **Implementation Details**
+
+    1. The function first checks if the zip file exists.
+    2. It creates the extraction directory if it doesn't exist.
+    3. The zip file is then extracted using the `zipfile` module.
+    4. After extraction, it calls `f_remove_macosx_folder` to clean up any __MACOSX folder.
+    5. Error handling is implemented for various scenarios, including invalid zip files.
+    :::
+
+    **References**  
+    \ \ 1. [Python zipfile module](https://docs.python.org/3/library/zipfile.html)  
+    \ \ 2. [Python os module](https://docs.python.org/3/library/os.html)  
+
+    """
+    # Check if the zip file exists
+    if not os.path.exists(s_zip_path):
+        print(f"Error: The zip file {s_zip_path} does not exist.")
+        return
+
+    # Create the extract directory if it doesn't exist
+    if not os.path.exists(s_extract_path):
+        os.makedirs(s_extract_path)
+
+    # Unzip the file
+    try:
+        with zipfile.ZipFile(s_zip_path, 'r') as h_zip_ref:
+            h_zip_ref.extractall(s_extract_path)
+        print(f"Successfully extracted {s_zip_path} to {s_extract_path}")
+        
+        # Remove __MACOSX folder
+        f_remove_macosx_folder(s_extract_path)
+    except zipfile.BadZipFile:
+        print(f"Error: {s_zip_path} is not a valid zip file.")
+    except Exception as e:
+        print(f"An error occurred while extracting the zip file: {str(e)}")
+
+
+# %% ../nbs/00_core.ipynb 67
 def f_format_time(d_timestamp: float) -> str:
     """
     Convert timestamp to HH:MM:SS format.
@@ -3487,7 +3606,7 @@ def f_format_time(d_timestamp: float) -> str:
     """
     return datetime.fromtimestamp(d_timestamp, tz=timezone.utc).strftime('%H:%M:%S')
 
-# %% ../nbs/00_core.ipynb 64
+# %% ../nbs/00_core.ipynb 68
 def f_add_packages_to_all() -> None:
     """
     Add commonly used package names to the global __all__ list.
@@ -3561,9 +3680,9 @@ def f_add_packages_to_all() -> None:
         'np', 'datetime', 'timezone', 'math', 'plt', 'animation', 'FuncAnimation', 
         'Slider', 'Button', 'RadioButtons', 'Axes3D', 'gridspec', 'go', 'Image', 
         'interact', 'widgets', 'interactive', 'IntSlider', 'os', 'subprocess', 
-        'pd', 'R', 'Slerp', 'scipy', 'HTML', 'display', 'disk', 'rank', 'rgb2gray', 'data', 
+        'pd', 'R', 'Slerp', 'scipy', 'HTML', 'display', 'clear_output', 'disk', 'rank', 'rgb2gray', 'data', 
         'filters', 'cmd', 'cli', 'warnings', 'pytest', 'Tuple', 'Optional', 
-        'List', 'Dict', 'Union', 'pickle', 'time', 'pio'
+        'List', 'Dict', 'Union', 'pickle', 'time', 'pio', 'zipfile', 'shutil'
     ]
     __all__.extend(l_packages)
 

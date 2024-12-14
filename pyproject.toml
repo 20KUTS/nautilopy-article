@@ -9,6 +9,7 @@ dependencies = [
     "fastcore==1.7.11",
     "ipython==8.28.0",
     "ipywidgets==8.1.5",
+    "jupyterlab>=4.3.3",
     "jupyterlab-myst>=2.4.2",
     "matplotlib==3.9.2",
     "nbdev==2.3.31",

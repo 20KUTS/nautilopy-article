@@ -1700,7 +1700,7 @@ def f_plot_auv_orientation_subplots(
     ```python
     import numpy as np
     import matplotlib.pyplot as plt
-    from nautilopy.core import f_plot_auv_orientation_subplots2
+    from nautilopy.core import f_plot_auv_orientation_subplots
 
     # Generate sample data
     d_num_points = 2200
@@ -1719,7 +1719,7 @@ def f_plot_auv_orientation_subplots(
         0.1 * np.cos(np.linspace(0, 6*np.pi, d_num_points))  # roll
     ))
 
-    f_plot_auv_orientation_subplots2(m_pos_auv, m_ypr)
+    f_plot_auv_orientation_subplots(m_pos_auv, m_ypr)
     ```
 
     ::: {.callout-tip collapse=true}
@@ -1895,7 +1895,7 @@ def f_plot_auv_orientation_subplots(
         wspace=0.08, hspace=0.08
     )
 
-    # Display the figure or leave it available for export
+    # Display the figure or "hide it" to export it and only display it later using the plt.show()" command
     if b_show:
         plt.show()
 

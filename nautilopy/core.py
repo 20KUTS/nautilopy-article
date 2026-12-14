@@ -47,6 +47,7 @@ from ipywidgets import interact, widgets, interactive, IntSlider
 
 # To control file system and path operations
 import os
+from pathlib import Path
 
 # To execute shell commands from Jupyter notebooks
 import subprocess
@@ -1667,7 +1668,9 @@ def f_plot_auv_orientation_subplots(
     m_ypr: np.ndarray,
     d_step: int = 200,
     d_scale: float = 1.5,
-    d_max_ticks: int = 5
+    d_max_ticks: int = 5,
+    v_figsize: tuple = (12, 12),
+    b_show: bool = True
 ) -> None:
     r"""
     Plot AUV orientation from multiple perspectives in a 2x2 subplot layout.
@@ -1676,40 +1679,47 @@ def f_plot_auv_orientation_subplots(
     This function visualizes the AUV's trajectory and orientation from four different 
     perspectives, providing a comprehensive view of the AUV's movement and rotation 
     in 3D space. It can display both 3D and "2D-like" views. For the "2D" views, 
-    one axis is hidden to reduce clutter and provide a cleaner perspective.
+    the ticks and label of one axis are hidden to reduce clutter and provide a 
+    cleaner perspective.
     :::
 
     **Parameters**  
      \ \  - `m_pos_auv`: numpy.ndarray containing AUV position data (x, y, z coordinates)  
-     \ \  - `m_ypr`: numpy.ndarray containing yaw, pitch, roll data for AUV orientation  
+     \ \  - `m_ypr`: numpy.ndarray containing yaw, pitch, roll data in radians for AUV orientation  
      \ \  - `d_step`: int, step size for sampling points along the trajectory (default=200)  
      \ \  - `d_scale`: float, scale factor for orientation axes (default=1.5)  
-     \ \  - `d_max_ticks`: int, maximum number of ticks per axis to prevent clutter (default=5)
+     \ \  - `d_max_ticks`: int, target maximum number of major tick intervals per axis to prevent clutter (default=5)  
+     \ \  - `v_figsize`: tuple, figure dimensions in inches (default=(12, 12))  
+     \ \  - `b_show`: bool, display the figure immediately if True (default=True)
 
     **Returns**  
-    \ \  None
+     \ \  None
 
     **Example**
     
     ```python
     import numpy as np
-    from scipy.spatial.transform import Rotation as R
     import matplotlib.pyplot as plt
+    from nautilopy.core import f_plot_auv_orientation_subplots2
 
     # Generate sample data
     d_num_points = 2200
+
+    # Generate a synthetic AUV trajectory
     m_pos_auv = np.column_stack((
-        np.linspace(0, 100, d_num_points),  # x
-        10 * np.sin(np.linspace(0, 4*np.pi, d_num_points)),  # y
-        -5 * np.cos(np.linspace(0, 2*np.pi, d_num_points))   # z
+        np.linspace(0, 100, d_num_points),                 # x
+        10 * np.sin(np.linspace(0, 4*np.pi, d_num_points)), # y
+        -5 * np.cos(np.linspace(0, 2*np.pi, d_num_points))  # z
     ))
+
+    # Generate the corresponding AUV orientation angles in radians
     m_ypr = np.column_stack((
-        np.linspace(0, 2*np.pi, d_num_points),   # yaw
+        np.linspace(0, 2*np.pi, d_num_points),              # yaw
         0.2 * np.sin(np.linspace(0, 4*np.pi, d_num_points)), # pitch
         0.1 * np.cos(np.linspace(0, 6*np.pi, d_num_points))  # roll
     ))
 
-    f_plot_auv_orientation_subplots(m_pos_auv, m_ypr)
+    f_plot_auv_orientation_subplots2(m_pos_auv, m_ypr)
     ```
 
     ::: {.callout-tip collapse=true}
@@ -1717,118 +1727,177 @@ def f_plot_auv_orientation_subplots(
 
     1. **Data Preparation**:
        - Uses the entire `m_pos_auv` and `m_ypr` arrays.
-       - Inverts the z-axis values to represent depth if required.
+       - Inverts the Z coordinates for display without modifying the input data.
 
     2. **Subplot Layout and Views**:
-       - Creates a 2x2 subplot layout.
-       - Each subplot has a predefined view angle:
+       - Creates a 2x2 subplot layout using orthographic projection.
+       - Each subplot has a predefined view angle (elevation, azimuth):
          - Perspective: (30°, -45°)
          - Front: (0°, 0°)
          - Side: (0°, 90°)
          - Top: (90°, 90°)
 
     3. **Orientation Visualization**:
-       - At each sampled point (based on `d_step`), plots rotated axes showing the AUV’s orientation.
+       - At each sampled point (based on `d_step`), plots rotated axes showing 
+         the AUV's orientation.
        - Uses a rotation derived from `m_ypr` for each sampled index.
+       - Uses the ZYX Euler angle sequence and adds pi radians to
+         the roll angle, following the original coordinate convention.
+       - The length of the local orientation axes is controlled by `d_scale`.
 
     4. **2D Views**:
-       - For "2D-like" views (Front, Side, Top), hides one axis to reduce clutter.
-       - This creates a cleaner 2D projection feel.
+       - For "2D-like" views (Front, Side, Top), hides the ticks and label of
+         the axis perpendicular to the viewing plane.
+       - This creates a "cleaner" 2D projection while preserving the 3D plot
+         boundaries and trajectory information.
 
     5. **Trajectory Plotting**:
        - Plots the entire 3D trajectory of the AUV.
+       - Marks the first and last positions in green and red, respectively.
+       - Legend is shared by the four plots (because it is the same for each)
 
     6. **Tick Management**:
-       - Limits the number of ticks on each axis to `d_max_ticks` to prevent clutter.
-       - Uses `MaxNLocator` from Matplotlib to ensure a reasonable number of ticks.
-
-    7. **Generalization**:
-       - No hard-coded start/end indices; the entire input arrays are used.
-       - Adjustable `d_step`, `d_scale`, and `d_max_ticks` parameters.
-
-    8. **Testing and Validation**:
-       - Test with different dataset sizes and steps.
-       - Verify correct orientation and axes removal in "2D" views.
-
+       - Uses `MaxNLocator` from Matplotlib to control the number of major
+         tick intervals on each axis.
+       - Uses `ScalarFormatter` to avoid scientific notation and additive offsets
+         while preserving the required decimal precision.
+       - Adjusts tick and axis label padding independently for the different views.
+       - Additional padding is applied to the vertical Z axis in the Front and
+         Side views and the upper horizontal X axis in the Top view.
     :::
 
     **References**  
-    \ \ 1. [Matplotlib 3D Plotting](https://matplotlib.org/stable/tutorials/toolkits/mplot3d.html)  
-    \ \ 2. [SciPy Rotation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.transform.Rotation.html)  
-    \ \ 3. [Matplotlib Ticker API](https://matplotlib.org/stable/api/ticker_api.html)
+     \ \  1. [Matplotlib 3D Plotting](https://matplotlib.org/stable/api/toolkits/mplot3d.html)  
+     \ \  2. [SciPy Rotation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.transform.Rotation.html)  
+     \ \  3. [Matplotlib Ticker API](https://matplotlib.org/stable/api/ticker_api.html)
 
     """
-    from matplotlib.ticker import MaxNLocator
+    from matplotlib.ticker import MaxNLocator, ScalarFormatter
 
-    # Copy trajectory and invert Z values if necessary
+    # Copy trajectory and invert Z coordinates for display
     m_trajectory = m_pos_auv.copy()
     m_trajectory[:, 2] = -m_trajectory[:, 2]
 
     # Define the view configurations: (elevation, azimuth), title, axis to hide
     l_views = [
-        ((30, -45), "Perspective", None),  # Show all axes
-        ((0, 0), "Front", 'x'),            # Hide X-axis for a front (Y-Z) view
-        ((0, 90), "Side", 'y'),            # Hide Y-axis for a side (X-Z) view
-        ((90, 90), "Top", 'z')             # Hide Z-axis for a top (X-Y) view
+        ((30, -45), "Perspective", None),
+        ((0, 0), "Front", "x"),
+        ((0, 90), "Side", "y"),
+        ((90, 90), "Top", "z")
     ]
 
-    # Create figure
-    h_fig = plt.figure(figsize=(12, 12))
+    # Scale font sizes according to the figure width
+    d_font_scale = v_figsize[0] / 16
+    d_title_size = max(18, int(24 * d_font_scale))
+    d_label_size = max(16, int(18 * d_font_scale))
+    d_tick_size = max(14, int(18 * d_font_scale))
+    d_legend_size = max(16, int(18 * d_font_scale))
 
-    # Determine the number of points
+    # Create the figure and determine the number of trajectory points
+    h_fig = plt.figure(figsize=v_figsize, facecolor="white")
     d_num_points = m_pos_auv.shape[0]
 
     for d_i, (t_view, s_title, s_hide_axis) in enumerate(l_views, start=1):
         d_elev, d_azim = t_view
         h_ax = h_fig.add_subplot(2, 2, d_i, projection="3d", proj_type="ortho")
 
-        # Plot rotated axes for each sampled point along the trajectory
+        # Plot rotated axes at sampled positions along the trajectory
         for d_ind in range(0, d_num_points, d_step):
-            # Compute the rotation
-            r_rotation = R.from_euler("ZYX", m_ypr[d_ind, :] + np.array([0, 0, np.pi]))
 
-            # Plot rotated axes at the current sampled position
+            # Compute the rotation using the original coordinate convention
+            r_rotation = R.from_euler(
+                "ZYX", m_ypr[d_ind, :] + np.array([0, 0, np.pi])
+            )
+
+            # Plot the rotated axes at the corresponding AUV position
             f_plot_rotated_axes(
                 h_ax,
                 r_rotation,
-                t_offset=(m_pos_auv[d_ind, 0], m_pos_auv[d_ind, 1], -m_pos_auv[d_ind, 2]),
+                t_offset=tuple(m_trajectory[d_ind, :]),
                 d_scale=d_scale
             )
 
-        # Plot the entire trajectory
+        # Plot the entire trajectory with its start and end markers
         f_plot_3d_trajectory(h_ax, m_trajectory)
 
-        # Set aspect ratio, view angle, and title
+        # Set the aspect ratio and viewing angles
         h_ax.set_aspect("auto", adjustable="box")
         h_ax.view_init(d_elev, d_azim)
-        h_ax.set_title(s_title, fontsize=14)
 
-        # Add axis labels
-        h_ax.set_xlabel("X", labelpad=10)
-        h_ax.set_ylabel("Y", labelpad=10)
-        h_ax.set_zlabel("Z", labelpad=10)
+        # Position titles according to the projected axis configuration
+        if s_title in ("Front", "Side"):
+            h_ax.set_title(s_title, fontsize=d_title_size, y=0.88, pad=0)
+        elif s_title == "Top":
+            h_ax.set_title(s_title, fontsize=d_title_size, y=1.0, pad=30)
+        else:
+            h_ax.set_title(s_title, fontsize=d_title_size, y=1.02, pad=10)
 
-        # Limit the number of ticks on each axis
-        h_ax.xaxis.set_major_locator(MaxNLocator(nbins=d_max_ticks))
-        h_ax.yaxis.set_major_locator(MaxNLocator(nbins=d_max_ticks))
-        h_ax.zaxis.set_major_locator(MaxNLocator(nbins=d_max_ticks))
+        # Set coordinate labels and their distance from the axes
+        h_ax.set_xlabel("X (m)", fontsize=d_label_size, labelpad=12)
+        h_ax.set_ylabel("Y (m)", fontsize=d_label_size, labelpad=12)
+        h_ax.set_zlabel("Z (m)", fontsize=d_label_size, labelpad=12)
 
-        # Hide one axis for 2D-like views, removing ticks and label
-        if s_hide_axis == 'x':
+        # Control tick density and numerical formatting
+        for h_axis in (h_ax.xaxis, h_ax.yaxis, h_ax.zaxis):
+            h_axis.set_major_locator(MaxNLocator(nbins=d_max_ticks))
+            h_formatter = ScalarFormatter(useOffset=False)
+            h_formatter.set_scientific(False)
+            h_axis.set_major_formatter(h_formatter)
+            h_axis.set_tick_params(labelsize=d_tick_size, pad=4)
+
+        # Increase spacing for the vertical Z axis in the Front and Side views
+        if s_title in ("Front", "Side"):
+            h_ax.zaxis.set_tick_params(pad=15)
+            h_ax.zaxis.labelpad = 25
+
+        # Adjust the upper horizontal X axis in the Top view
+        elif s_title == "Top":
+            h_ax.xaxis.set_tick_params(pad=15)
+            h_ax.xaxis.labelpad = 15
+
+        # Hide ticks and labels while preserving the original 3D plot boundaries
+        if s_hide_axis == "x":
             h_ax.xaxis.set_ticks([])
             h_ax.xaxis.label.set_visible(False)
-        elif s_hide_axis == 'y':
+        elif s_hide_axis == "y":
             h_ax.yaxis.set_ticks([])
             h_ax.yaxis.label.set_visible(False)
-        elif s_hide_axis == 'z':
+        elif s_hide_axis == "z":
             h_ax.zaxis.set_ticks([])
             h_ax.zaxis.label.set_visible(False)
 
-    # Adjust spacing between subplots
-    plt.subplots_adjust(left=0.01, right=0.99, top=0.95, bottom=0.05, wspace=0.05, hspace=0.1)
+        # Retrieve the original trajectory legend entries once
+        if d_i == 1:
+            l_handles, l_labels = h_ax.get_legend_handles_labels()
 
-    # Display the plot
-    plt.show()
+        # Remove the individual subplot legends to avoid redundancy
+        if h_ax.get_legend() is not None:
+            h_ax.get_legend().remove()
+
+    # Add a common legend below the four subplots
+    h_fig.legend(
+        handles=l_handles,
+        labels=l_labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.02),
+        ncol=3,
+        fontsize=d_legend_size,
+        frameon=False,
+        markerscale=1.5,
+        columnspacing=2,
+        handlelength=2.5
+    )
+
+    # Adjust subplot spacing and reserve space for the bottom legend
+    h_fig.subplots_adjust(
+        left=0.04, right=0.96,
+        top=0.95, bottom=0.09,
+        wspace=0.08, hspace=0.08
+    )
+
+    # Display the figure or leave it available for export
+    if b_show:
+        plt.show()
 
 # %% ../nbs/00_core.ipynb 46
 def f_plot_auv_orientation_trajectory(m_pos_auv: np.ndarray, m_ypr: np.ndarray) -> None:
@@ -4170,7 +4239,7 @@ def f_add_packages_to_all() -> None:
         'interact', 'widgets', 'interactive', 'IntSlider', 'os', 'subprocess', 
         'pd', 'R', 'Slerp', 'scipy', 'HTML', 'display', 'clear_output', 'Markdown', 'disk', 'rank', 'rgb2gray', 'data', 
         'filters', 'cmd', 'cli', 'warnings', 'pytest', 'Tuple', 'Optional', 
-        'List', 'Dict', 'Union', 'pickle', 'time', 'pio', 'zipfile', 'shutil', 'MaxNLocator', 're'
+        'List', 'Dict', 'Union', 'pickle', 'time', 'pio', 'zipfile', 'shutil', 'MaxNLocator', 're','Path'
     ]
     __all__.extend(l_packages)
 

@@ -18,3 +18,11 @@ wheels/
 
 # Jupyter stuff
 ./jupyter/desktop-workspaces
+
+# Extra data
+/data/Pickle_dataset
+/data/Pickle_dataset/*
+/data/csv
+/data/csv/*
+
+

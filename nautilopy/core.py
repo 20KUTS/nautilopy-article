@@ -33,7 +33,10 @@ from matplotlib.widgets import Slider, Button, RadioButtons
 from mpl_toolkits.mplot3d import Axes3D
 import matplotlib.gridspec as gridspec
 from matplotlib.ticker import MaxNLocator
- 
+
+# Patheffects is used to display white text with black edges for the polar sonar representation
+import matplotlib.patheffects as patheffects
+
 # Same with plotly
 import plotly.graph_objects as go
 import plotly.io as pio
@@ -100,6 +103,9 @@ import shutil
 
 # For regular expression (ReGEX)
 import re
+
+# To create an empty binary buffer in memory
+from io import BytesIO
 
 # %% ../nbs/00_core.ipynb 8
 def f_template_function(s_param1: str, d_param2: int, m_param3: np.ndarray) -> List[float]:
@@ -2683,639 +2689,672 @@ def f_create_auv_orientation_animation(
         raise ValueError(f"An error occurred while creating the AUV orientation animation: {str(e)}")
 
 # %% ../nbs/00_core.ipynb 61
-def f_plot_polar_sonar_seaking(m_sonar: np.ndarray, v_angle: np.ndarray, v_figsize=(8, 8)) -> None:
+def f_plot_polar_sonar_seaking(
+    m_sonar: np.ndarray,
+    v_angle: np.ndarray,
+    v_figsize: tuple = (8, 8),
+    v_range: np.ndarray | None = None,
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
     r"""
-    Plot the polar view of sonar data from a SeaKing sonar or similar device.
-    
+    Plot vertical SeaKing sonar data in polar coordinates.
+
     ::: {.callout-note}
-    This function creates a polar plot of sonar data, typically used for visualizing 
-    underwater acoustic measurements. It helps analyze the 
-    spatial distribution of sonar intensities around the sensor.
+    The sonar intensity is represented as a function of range and scanning angle.
+    Angles are expressed in radians and ranges in meters.
     :::
 
     **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_angles)  
-     \ \  - `v_angle`: numpy.ndarray of angle data in radians, shape (n_angles,)  
-     \ \  - `v_figsize`: tuple of figure width and height size  
-     
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_angles)  
+     \ \  - `v_angle`: numpy.ndarray of scanning angles in radians  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `v_range`: numpy.ndarray of range values in meters  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
+
     **Returns**  
-     \ \  None
+     \ \  None. A Matplotlib figure is created for display or export.
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
+    d_start_seaking = 95
+    d_end_seaking = d_start_seaking + 201
 
-    # Generate sample sonar data
-    d_n_ranges = 100
-    d_n_angles = 360
-    m_sonar = np.random.rand(d_n_ranges, d_n_angles)
-    v_angle = np.linspace(0, 2*np.pi, d_n_angles)
+    m_sonar = m_beam_data_seaking[:, d_start_seaking:d_end_seaking]
+    v_angle = v_angles_rad_seaking[d_start_seaking:d_end_seaking]
 
-    # Create some artificial features in the sonar data
-    m_sonar[30:40, 180:200] = 0.8  # Simulated object
-    m_sonar[60:70, 90:110] = 0.9   # Another simulated object
-
-    # Plot the sonar data
-    f_plot_polar_sonar_seaking(m_sonar, v_angle)
+    f_plot_polar_sonar_seaking2(m_sonar, v_angle, v_range=v_range_seaking)
     plt.show()
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the polar sonar plot creation**
+    #### **Details on the polar sonar representation**
 
-    1. **Figure Setup**:
-       - Creates a figure with a size of 10x10 inches.
-       - Uses a polar projection for the subplot.
+    1. **Range**: The radial coordinates correspond to the range values provided in `v_range`. The displayed radial limit is 10 m.
 
-    2. **Data Plotting**:
-       - Uses `pcolormesh` to create a color-mapped representation of the sonar data.
-       - The radial dimension represents range, and the angular dimension represents angle.
+    2. **Angles**: The scanning angles are unwrapped before plotting. The figure uses 0° at the top and clockwise rotation.
 
-    3. **Polar Plot Customization**:
-       - Sets the angle direction to clockwise.
-       - Offsets the angle by π/2 to place 0° at the top.
+    3. **Bin boundaries**: Each measurement is treated as the center of a cell. Interior boundaries are calculated from the midpoints of consecutive coordinates. The first and last boundaries are extrapolated using half the spacing between adjacent measurements.
 
-    4. **Tick Label Adjustment**:
-       - Customizes the angular tick labels to show degrees from 0° to 330°.
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
 
-    5. **Axis Labeling**:
-       - Adds labels for angle and range axes.
-       - Adjusts label padding for better visibility.
-
-    6. **Colorbar and Title**:
-       - Adds a colorbar to represent sonar intensity.
-       - Sets a title for the plot and labels for the axes.
-
-    This visualization approach allows for intuitive interpretation of sonar data, 
-    making it easier to identify objects or features in the scanned area.
+    5. **Export**: The sonar image is rasterized, while the axes and text remain vector elements when saved as PDF.
     :::
 
     **References**  
-    \ \ 1. [Matplotlib Polar Plots](https://matplotlib.org/stable/gallery/pie_and_polar_charts/polar_demo.html)  
+     \ \ 1. Mallios et al. (2017). Underwater caves sonar data set. *International Journal of Robotics Research*, 36(12), 1247–1251.  
+     \ \ 2. [Matplotlib Polar Projection](https://matplotlib.org/stable/gallery/pie_and_polar_charts/polar_demo.html)  
 
     """
-    # Create the figure and axes
-    h_fig, h_ax = plt.subplots(figsize=v_figsize, subplot_kw={'projection': 'polar'})
+    # Unwrap the angles to remove the discontinuity between 0° and 360°
+    v_angle = np.unwrap(np.asarray(v_angle, dtype=float))
+    v_range = np.asarray(v_range, dtype=float)
 
-    # Plot the sonar data in polar view
-    h_im = h_ax.pcolormesh(v_angle, range(m_sonar.shape[0]), m_sonar, cmap='viridis')
+    # Calculate the angular boundaries required by pcolormesh
+    # Each angle is the center of a measurement. Interior boundaries are midpoints.
+    # The first and last boundaries use half the spacing to the nearest angle.
+    v_angle_edges = np.empty(len(v_angle) + 1)
+    v_angle_edges[1:-1] = (v_angle[:-1] + v_angle[1:]) / 2
+    v_angle_edges[0] = v_angle[0] - (v_angle[1] - v_angle[0]) / 2
+    v_angle_edges[-1] = v_angle[-1] + (v_angle[-1] - v_angle[-2]) / 2
 
-    # Set the angle direction to be clockwise with 0 degrees at the top
+    # Calculate the range boundaries using the same method
+    # The first boundary is limited to zero because range cannot be negative.
+    v_range_edges = np.empty(len(v_range) + 1)
+    v_range_edges[1:-1] = (v_range[:-1] + v_range[1:]) / 2
+    v_range_edges[0] = max(0, v_range[0] - (v_range[1] - v_range[0]) / 2)
+    v_range_edges[-1] = v_range[-1] + (v_range[-1] - v_range[-2]) / 2
+
+    # Create the polar axes and a separate axis for the colorbar
+    h_fig = plt.figure(figsize=v_figsize, constrained_layout=True)
+    h_grid = h_fig.add_gridspec(1, 2, width_ratios=[20, 1], wspace=0.15)
+    h_ax = h_fig.add_subplot(h_grid[0, 0], projection="polar")
+    h_cax = h_fig.add_subplot(h_grid[0, 1])
+
+    # Plot each sonar measurement within its angular and range boundaries
+    h_im = h_ax.pcolormesh(v_angle_edges, v_range_edges, m_sonar,
+                           cmap="viridis", shading="flat", rasterized=True)
+
+    # Set 0° at the top and increase angles clockwise, with labels every 30°
     h_ax.set_theta_direction(-1)
-    h_ax.set_theta_offset(np.pi / 2)
+    h_ax.set_theta_zero_location("N")
+    h_ax.set_thetagrids(np.arange(0, 360, 30))
+    h_ax.tick_params(axis="x", labelsize=16, pad=9)
 
-    # Adjust the tick labels
-    h_ax.set_xticks([0, np.pi/6, np.pi/3, np.pi/2, 2*np.pi/3, 5*np.pi/6, np.pi, 7*np.pi/6, 4*np.pi/3, 3*np.pi/2, 5*np.pi/3, 11*np.pi/6, 2*np.pi])
-    h_ax.set_xticklabels(['0°', '30°', '60°', '90°', '120°', '150°', '180°', '210°', '240°', '270°', '300°', '330°','0°'])
+    # Set the radial limit to 10 m and display range labels every 2 m
+    h_ax.set_ylim(0, 10)
+    h_ax.set_rticks([2, 4, 6, 8, 10])
+    h_ax.set_yticklabels(["2", "4", "6", "8", "10 m"])
+    h_ax.set_rlabel_position(45)
 
-    # Adjust the positions of x and y labels
-    h_ax.set_xlabel('Angle', labelpad=20)
-    h_ax.set_ylabel('Range', labelpad=20)
+    # Use white range labels with a black outline for contrast
+    for h_label in h_ax.get_yticklabels():
+        h_label.set_color("white")
+        h_label.set_fontsize(16)
+        h_label.set_fontweight("semibold")
+        h_label.set_path_effects([patheffects.withStroke(linewidth=2, foreground="black")])
 
-    # Add a colorbar, title, and other labels
-    h_cbar = h_fig.colorbar(h_im, ax=h_ax)
-    h_cbar.set_label('Sonar Intensity')
-    h_ax.set_title('Vertical Sonar in Polar View')
-    h_ax.set_xlabel('Range from 0 to 10 meters')
-    h_ax.set_ylabel('Angle', labelpad=30)
+    # Set the grid appearance and figure title
+    h_ax.grid(color="white", alpha=0.30, linewidth=0.6)
+    h_ax.set_title("Vertical sonar (0–10 m)", fontsize=19, pad=28)
 
-    # Note: plt.show() is commented out to allow for further customization if needed
+    # Add the sonar intensity colorbar
+    h_cbar = h_fig.colorbar(h_im, cax=h_cax)
+    h_cbar.set_label(s_colorbar_label, fontsize=16, labelpad=12)
+    h_cbar.ax.tick_params(labelsize=14)
 
 # %% ../nbs/00_core.ipynb 62
-def f_plot_polar_sonar_micron(m_sonar: np.ndarray, v_angle: np.ndarray, v_figsize=(8, 8)) -> None:
+def f_plot_polar_sonar_micron(
+    m_sonar: np.ndarray,
+    v_angle: np.ndarray,
+    v_figsize: tuple = (8, 8),
+    v_range: np.ndarray | None = None,
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
     r"""
-    Plot the polar view of sonar data from a Micron sonar or similar horizontal scanning device.
+    Plot horizontal Micron sonar data in polar coordinates.
     
     ::: {.callout-note}
-    This function creates a polar plot of horizontal sonar data, typically used for visualizing 
-    underwater acoustic measurements in a planar view. It's particularly useful for analyzing 
-    the spatial distribution of sonar intensities in a horizontal plane around the sensor.
+    The sonar intensity is represented as a function of range and scanning angle.
+    Angles are expressed in radians and ranges in meters.
     :::
 
     **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_angles)  
-     \ \  - `v_angle`: numpy.ndarray of angle data in radians, shape (n_angles,)  
-     \ \  - `v_figsize`: tuple of figure width and height size  
-
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_angles)  
+     \ \  - `v_angle`: numpy.ndarray of scanning angles in radians  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `v_range`: numpy.ndarray of range values in meters  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
+    
     **Returns**  
-     \ \  None
+     \ \  None. However, note that it does create a Matplotlib figure that can be displayed or exported from the notebook.  
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
+    d_start_micron = 194
+    d_end_micron = d_start_micron + 200
 
-    # Generate sample horizontal sonar data
-    d_n_ranges = 200  # Increased range for horizontal sonar
-    d_n_angles = 360
-    m_sonar = np.random.rand(d_n_ranges, d_n_angles)
-    v_angle = np.linspace(0, 2*np.pi, d_n_angles)
+    m_sonar = m_beam_data_micron[:, d_start_micron:d_end_micron]
+    v_angle = v_angles_rad_micron[d_start_micron:d_end_micron]
 
-    # Create some artificial features in the sonar data
-    m_sonar[50:70, 180:200] = 0.8  # Simulated distant object
-    m_sonar[100:120, 90:110] = 0.9   # Another simulated object
-    m_sonar[30:40, 270:290] = 0.7  # Closer object
-
-    # Plot the sonar data
-    f_plot_polar_sonar_micron(m_sonar, v_angle)
+    f_plot_polar_sonar_micron2(m_sonar, v_angle, v_range=v_range_micron)
     plt.show()
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the horizontal polar sonar plot creation**
-
-    1. **Figure Setup**:
-       - Creates a figure with a size of 8x8 inches.
-       - Uses a polar projection for the subplot, suitable for horizontal scanning.
-
-    2. **Data Plotting**:
-       - Uses `pcolormesh` to create a color-mapped representation of the sonar data.
-       - The radial dimension represents range (up to 20 meters), and the angular dimension represents angle.
-
-    3. **Polar Plot Customization**:
-       - Sets the angle direction to clockwise, matching typical horizontal sonar conventions.
-       - Offsets the angle by π/2 to place 0° at the top, aligning with standard navigation orientations.
-
-    4. **Tick Label Adjustment**:
-       - Customizes the angular tick labels to show degrees from 0° to 330°, covering a full 360° scan.
-
-    5. **Axis Labeling**:
-       - Adds labels for angle and range axes.
-       - Adjusts label padding for better visibility in the circular plot.
-
-    6. **Colorbar and Title**:
-       - Adds a colorbar to represent sonar intensity.
-       - Sets a title specifying "Horizontal Sonar" and labels the range axis up to 20 meters.
-
-    This visualization approach is tailored for horizontal scanning sonars, providing an 
-    intuitive top-down view of the underwater environment, which is crucial for navigation, 
-    obstacle detection, and mapping in autonomous underwater vehicles (AUVs) or remotely 
-    operated vehicles (ROVs).
+    #### **Details on the polar sonar representation**
+    
+    1. **Range**: The radial coordinates correspond to the range values provided in `v_range`. The displayed radial limit is 20 m.
+    
+    2. **Angles**: The scanning angles are unwrapped before plotting. The figure uses 0° at the top and clockwise rotation.
+    
+    3. **Bin boundaries**: The boundaries are calculated from the midpoint between consecutive measurements. The first and last boundaries are extrapolated.
+    
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
+    
+    5. **Export**: The sonar image is rasterized, while the axes and text remain vector elements when saved as PDF.
     :::
 
     **References**  
-    \ \ 1. [Micron Sonar Documentation](https://www.tritech.co.uk/product/micron-sonar)  
+     \ \ 1. [Matplotlib Polar Projection](https://matplotlib.org/stable/gallery/pie_and_polar_charts/polar_demo.html)  
 
     """
-    # Create the figure and axes
-    h_fig, h_ax = plt.subplots(figsize=v_figsize, subplot_kw={'projection': 'polar'})
 
-    # Plot the sonar data in polar view
-    h_im = h_ax.pcolormesh(v_angle, range(m_sonar.shape[0]), m_sonar, cmap='viridis')
+    # Unwrap the angles to remove the discontinuity between 0° and 360°
+    v_angle = np.unwrap(np.asarray(v_angle, dtype=float))
+    v_range = np.asarray(v_range, dtype=float)
 
-    # Set the angle direction to be clockwise with 0 degrees at the top
+    # Calculate the angular boundaries using the midpoint between consecutive angles
+    v_angle_edges = np.empty(len(v_angle) + 1)
+    v_angle_edges[1:-1] = (v_angle[:-1] + v_angle[1:]) / 2
+    v_angle_edges[0] = v_angle[0] - (v_angle[1] - v_angle[0]) / 2
+    v_angle_edges[-1] = v_angle[-1] + (v_angle[-1] - v_angle[-2]) / 2
+
+    # Calculate the range boundaries using the midpoint between consecutive ranges
+    v_range_edges = np.empty(len(v_range) + 1)
+    v_range_edges[1:-1] = (v_range[:-1] + v_range[1:]) / 2
+    v_range_edges[0] = max(0, v_range[0] - (v_range[1] - v_range[0]) / 2)
+    v_range_edges[-1] = v_range[-1] + (v_range[-1] - v_range[-2]) / 2
+
+    # Create the polar axes and a separate axis for the colorbar
+    h_fig = plt.figure(figsize=v_figsize, constrained_layout=True)
+    h_grid = h_fig.add_gridspec(1, 2, width_ratios=[20, 1], wspace=0.15)
+    h_ax = h_fig.add_subplot(h_grid[0, 0], projection="polar")
+    h_cax = h_fig.add_subplot(h_grid[0, 1])
+
+    # Plot the sonar intensities using the angular and range boundaries
+    h_im = h_ax.pcolormesh(v_angle_edges, v_range_edges, m_sonar, cmap="viridis", shading="flat", rasterized=True)
+
+    # Set 0° at the top and increase angles clockwise, with labels every 30°
     h_ax.set_theta_direction(-1)
-    h_ax.set_theta_offset(np.pi / 2)
+    h_ax.set_theta_zero_location("N")
+    h_ax.set_thetagrids(np.arange(0, 360, 30))
+    h_ax.tick_params(axis="x", labelsize=16, pad=9)
 
-    # Adjust the tick labels
-    h_ax.set_xticks([0, np.pi/6, np.pi/3, np.pi/2, 2*np.pi/3, 5*np.pi/6, np.pi, 7*np.pi/6, 4*np.pi/3, 3*np.pi/2, 5*np.pi/3, 11*np.pi/6, 2*np.pi])
-    h_ax.set_xticklabels(['0°', '30°', '60°', '90°', '120°', '150°', '180°', '210°', '240°', '270°', '300°', '330°','0°'])
+    # Set the radial limit to 20 m and display range labels every 5 m
+    h_ax.set_ylim(0, 20)
+    h_ax.set_rticks([5, 10, 15, 20])
+    h_ax.set_yticklabels(["5", "10", "15", "20 m"])
+    h_ax.set_rlabel_position(45)
 
-    # Adjust the positions of x and y labels
-    h_ax.set_xlabel('Angle', labelpad=20)
-    h_ax.set_ylabel('Range', labelpad=20)
+    # Use white range labels with a black outline for contrast
+    for h_label in h_ax.get_yticklabels():
+        h_label.set_color("white")
+        h_label.set_fontsize(16)
+        h_label.set_fontweight("semibold")
+        h_label.set_path_effects([patheffects.withStroke(linewidth=2, foreground="black")])
 
-    # Add a colorbar, title, and other labels
-    h_cbar = h_fig.colorbar(h_im, ax=h_ax)
-    h_cbar.set_label('Sonar Intensity')
-    h_ax.set_title('Horizontal Sonar in Polar View')
-    h_ax.set_xlabel('Range from 0 to 20 meters')
-    h_ax.set_ylabel('Angle', labelpad=30)
+    # Set the grid appearance and figure title
+    h_ax.grid(color="white", alpha=0.30, linewidth=0.6)
+    h_ax.set_title("Horizontal sonar (0–20 m)", fontsize=19, pad=28)
 
-    # Note: plt.show() is commented out to allow for further customization if needed
+    # Add the sonar intensity colorbar
+    h_cbar = h_fig.colorbar(h_im, cax=h_cax)
+    h_cbar.set_label(s_colorbar_label, fontsize=16, labelpad=12)
+    h_cbar.ax.tick_params(labelsize=14)
 
 # %% ../nbs/00_core.ipynb 63
-def f_plot_horizontal_sonar(m_sonar: np.ndarray, d_start_micron: int, d_image_width: int, v_range_micron: np.ndarray,v_figsize=(16, 6)) -> None:
+def f_plot_horizontal_sonar(
+    m_sonar: np.ndarray,
+    d_start_micron: int,
+    d_image_width: int,
+    v_range_micron: np.ndarray,
+    v_figsize: tuple = (16, 6),
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
     r"""
-    Plot the horizontal sonar data in a 2D image format.
-    
+    Plot continuous horizontal Micron sonar data.
+
     ::: {.callout-note}
-    This function creates a 2D visualization of horizontal sonar data, typically used for 
-    displaying continuous sonar scans over time. It's particularly useful for analyzing 
-    temporal changes in the underwater environment and detecting objects or features 
-    across multiple sonar revolutions.
+    Sonar intensity is represented as a function of measurement index and range.
+    The range is expressed in meters.
     :::
 
     **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_time_steps)  
-     \ \  - `d_start_micron`: Integer representing the starting index of the sonar data  
-     \ \  - `d_image_width`: Integer specifying the width of the sonar image in time steps  
-     \ \  - `v_range_micron`: numpy.ndarray representing the range values of the sonar data  
-     \ \  - `v_figsize`: tuple of figure width and height size  
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_measurements)  
+     \ \  - `d_start_micron`: Integer specifying the first measurement index  
+     \ \  - `d_image_width`: Integer specifying the number of measurements  
+     \ \  - `v_range_micron`: numpy.ndarray of range values in meters  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
 
     **Returns**  
-     \ \  None
+     \ \  None. A Matplotlib figure is created for display or export.
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
+    d_start_micron = 194
+    d_image_width = 1000
+    m_sonar = m_beam_data_micron[:, d_start_micron:d_start_micron + d_image_width]
 
-    # Generate sample horizontal sonar data
-    d_n_ranges = 397  # 397 bins over 20 meters
-    d_n_time_steps = 2000  # Multiple revolutions
-    m_sonar = np.random.rand(d_n_ranges, d_n_time_steps)
-    v_range_micron = np.linspace(0, 20, d_n_ranges)  # 20 meters range
-
-    # Create some artificial features in the sonar data
-    m_sonar[50:70, 400:600] = 0.8  # Simulated object across multiple scans
-    m_sonar[100:120, 800:1000] = 0.9  # Another simulated object
-    m_sonar[30:40, 1200:1400] = 0.7  # Closer object
-
-    # Plot the sonar data
-    f_plot_horizontal_sonar(m_sonar, d_start_micron=194, d_image_width=1400, v_range_micron=v_range_micron)
+    f_plot_horizontal_sonar2(
+        m_sonar, d_start_micron, d_image_width, v_range_micron
+    )
     plt.show()
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the horizontal sonar plot creation**
+    #### **Details on the continuous sonar representation**
 
-    1. **Figure Setup**:
-       - Creates a figure with a size of 16x9 inches, suitable for widescreen displays.
+    1. **Measurements**: The horizontal axis represents consecutive sonar measurement indices. Each column corresponds to one measurement.
 
-    2. **Data Plotting**:
-       - Uses `imshow` to create a 2D color-mapped representation of the sonar data.
-       - The y-axis represents range (up to 20 meters), and the x-axis represents time or scan number.
+    2. **Range**: The vertical axis represents range from 0 to 20 m, increasing downward.
 
-    3. **Plot Customization**:
-       - Sets a title "Horizontal Sonar" with large font size.
-       - Labels the x-axis to indicate the time scale (1 revolution every 200 points).
-       - Labels the y-axis to show the range scale (397 bins over 20 meters).
-       - Adjusts tick label sizes for better readability.
+    3. **Image coordinates**: The measurements are equally spaced along the horizontal axis using `imshow`. The physical range coordinates are represented by the image extent.
 
-    4. **Image Extent**:
-       - Sets the extent of the image to match the start index and image width.
-       - Inverts the y-axis so that closer ranges appear at the top of the plot.
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
 
-    5. **Colorbar Addition**:
-       - Adds a colorbar to the right of the main plot to represent sonar intensity.
-       - Adjusts the colorbar position and size to fit well with the main plot.
-
-    This visualization approach is particularly useful for analyzing continuous sonar data, 
-    allowing for the detection of persistent features, moving objects, or temporal changes 
-    in the underwater environment. It provides a comprehensive view of the sonar data across 
-    multiple scans or revolutions.
+    5. **Export**: The figure can be saved as PDF or PNG using Matplotlib.
     :::
 
     **References**  
-    \ \ None
+     \ \ 1. Mallios et al. (2017). Underwater caves sonar data set. *International Journal of Robotics Research*, 36(12), 1247–1251.  
+     \ \ 2. [Matplotlib imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html)
 
     """
-    # Calculate the end index
+    # Calculate the last measurement boundary
     d_end_micron = d_start_micron + d_image_width
 
-    # Create the figure and axes
+    # Set font sizes according to the figure width
+    d_font_scale = v_figsize[0] / 16
+    d_title_size = max(18, int(24 * d_font_scale))
+    d_label_size = max(16, int(18 * d_font_scale))
+    d_tick_size = max(14, int(18 * d_font_scale))
+
+    # Create the figure and display consecutive sonar measurements
     h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    h_im = h_ax.imshow(m_sonar, aspect="auto", interpolation="none", cmap="viridis",
+                       extent=[d_start_micron, d_end_micron, v_range_micron[-1], 0],
+                       rasterized=True)
 
-    # Plot the sonar data
-    h_ax.set_title("Horizontal Sonar", {'fontsize': int(24 * v_figsize[0]/16)})
-    h_ax.set_xlabel('1 revolution every 200 points', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.set_ylabel('397 bins over 20 meters', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.tick_params(axis='both', labelsize=int(18 * v_figsize[0]/16))
-    h_im = h_ax.imshow(m_sonar, aspect='auto', interpolation='none', extent=[d_start_micron-194, d_end_micron-194, v_range_micron[-1], 0])
-    
-    # Add colorbar
-    h_cax = h_fig.add_axes([h_ax.get_position().x1+0.01, h_ax.get_position().y0, 0.02, h_ax.get_position().height])
-    h_colorbar = plt.colorbar(h_im, cax=h_cax)
-    h_colorbar.ax.tick_params(labelsize=int(18 * v_figsize[0]/16))
+    # Display measurement indices and range increasing downward
+    h_ax.set_xlim(d_start_micron, d_end_micron)
+    h_ax.set_ylim(20, 0)
+    h_ax.set_yticks(np.arange(0, 21, 5))
 
-    # Note: plt.show() is commented out to allow for further customization if needed
+    # Set the title, axis labels and tick sizes
+    h_ax.set_title("Horizontal Sonar", fontsize=d_title_size, pad=12)
+    h_ax.set_xlabel("1 revolution every 200 points", fontsize=d_label_size)
+    h_ax.set_ylabel("Range (m)", fontsize=d_label_size)
+    h_ax.tick_params(axis="both", labelsize=d_tick_size)
+
+    # Display the measurement and range grid
+    # h_ax.set_axisbelow(False)
+    # h_ax.grid(True, color="white", alpha=0.30, linewidth=0.6)
+
+    # Add the colorbar next to the image
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax, pad=0.02, fraction=0.035)
+    h_cbar.set_label(s_colorbar_label, fontsize=d_label_size)
+    h_cbar.ax.tick_params(labelsize=d_tick_size)
+
 
 # %% ../nbs/00_core.ipynb 64
-def f_plot_vertical_sonar(m_sonar: np.ndarray, d_start_seaking: int, d_image_width: int, v_range_seaking: np.ndarray,v_figsize=(16, 6)) -> None:
+def f_plot_vertical_sonar(
+    m_sonar: np.ndarray,
+    d_start_seaking: int,
+    d_image_width: int,
+    v_range_seaking: np.ndarray,
+    v_figsize: tuple = (16, 6),
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
     r"""
-    Plot the vertical sonar data in a 2D image format.
-    
+    Plot continuous vertical SeaKing sonar data.
+
     ::: {.callout-note}
-    This function creates a 2D visualization of vertical sonar data, typically used for 
-    displaying continuous sonar scans over time. It's particularly useful for analyzing 
-    temporal changes in the underwater environment and detecting objects or features 
-    across multiple sonar revolutions.
+    Sonar intensity is represented as a function of measurement index and range.
+    The range is expressed in meters.
     :::
 
     **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_time_steps)  
-     \ \  - `d_start_seaking`: Integer representing the starting index of the sonar data  
-     \ \  - `d_image_width`: Integer specifying the width of the sonar image in time steps  
-     \ \  - `v_range_seaking`: numpy.ndarray representing the range values of the sonar data  
-     \ \  - `v_figsize`: tuple of figure width and height size  
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_measurements)  
+     \ \  - `d_start_seaking`: Integer specifying the first measurement index  
+     \ \  - `d_image_width`: Integer specifying the number of measurements  
+     \ \  - `v_range_seaking`: numpy.ndarray of range values in meters  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
 
     **Returns**  
-     \ \  None
+     \ \  None. A Matplotlib figure is created for display or export.
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
+    d_start_seaking = 95
+    d_image_width = 1000
+    m_sonar = m_beam_data_seaking[:, d_start_seaking:d_start_seaking + d_image_width]
 
-    # Generate sample vertical sonar data
-    d_n_ranges = 50  # 50 bins over 10 meters
-    d_n_time_steps = 2000  # Multiple revolutions
-    m_sonar = np.random.rand(d_n_ranges, d_n_time_steps)
-    v_range_seaking = np.linspace(0, 10, d_n_ranges)  # 10 meters range
-
-    # Create some artificial features in the sonar data
-    m_sonar[50:70, 400:600] = 0.8  # Simulated object across multiple scans
-    m_sonar[100:120, 800:1000] = 0.9  # Another simulated object
-    m_sonar[30:40, 1200:1400] = 0.7  # Closer object
-
-    # Plot the sonar data
-    f_plot_vertical_sonar(m_sonar, d_start_seaking=194, d_image_width=1400, v_range_seaking=v_range_seaking)
+    f_plot_vertical_sonar2(
+        m_sonar, d_start_seaking, d_image_width, v_range_seaking
+    )
     plt.show()
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the vertical sonar plot creation**
+    #### **Details on the continuous sonar representation**
 
-    1. **Figure Setup**:
-       - Creates a figure with a size of 16x9 inches, suitable for widescreen displays.
+    1. **Measurements**: The horizontal axis represents consecutive sonar measurement indices. Each column corresponds to one measurement.
 
-    2. **Data Plotting**:
-       - Uses `imshow` to create a 2D color-mapped representation of the sonar data.
-       - The y-axis represents range (up to 20 meters), and the x-axis represents time or scan number.
+    2. **Range**: The vertical axis represents range from 0 to 10 m, increasing downward.
 
-    3. **Plot Customization**:
-       - Sets a title "Vertical Sonar" with large font size.
-       - Labels the x-axis to indicate the time scale (1 revolution every 200 points).
-       - Labels the y-axis to show the range scale (397 bins over 20 meters).
-       - Adjusts tick label sizes for better readability.
+    3. **Image coordinates**: The measurements are equally spaced along the horizontal axis using `imshow`. The physical range coordinates are represented by the image extent.
 
-    4. **Image Extent**:
-       - Sets the extent of the image to match the start index and image width.
-       - Inverts the y-axis so that closer ranges appear at the top of the plot.
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
 
-    5. **Colorbar Addition**:
-       - Adds a colorbar to the right of the main plot to represent sonar intensity.
-       - Adjusts the colorbar position and size to fit well with the main plot.
-
-    This visualization approach is particularly useful for analyzing continuous sonar data, 
-    allowing for the detection of persistent features, moving objects, or temporal changes 
-    in the underwater environment. It provides a comprehensive view of the sonar data across 
-    multiple scans or revolutions.
+    5. **Export**: The figure can be saved as PDF or PNG using Matplotlib.
     :::
 
     **References**  
-    \ \ None
+     \ \ 1. Mallios et al. (2017). Underwater caves sonar data set. *International Journal of Robotics Research*, 36(12), 1247–1251.  
+     \ \ 2. [Matplotlib imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html)
 
     """
-    # Calculate the end index
+    # Calculate the last measurement boundary
     d_end_seaking = d_start_seaking + d_image_width
 
-    # Create the figure and axes
-    h_fig, h_ax = plt.subplots(figsize=v_figsize)
-    
-    # Plot the sonar data
-    h_ax.set_title("Vertical Sonar", {'fontsize': int(24 * v_figsize[0]/16)})
-    h_ax.set_xlabel('1 revolution every 201 points', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.set_ylabel('50 bins over 10 meters', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.tick_params(axis='both', labelsize=int(18 * v_figsize[0]/16))
-    h_im = h_ax.imshow(m_sonar, aspect='auto', interpolation='none', extent=[d_start_seaking-95, d_end_seaking-95, v_range_seaking[-1], 0])
-    
-    # Add colorbar
-    h_cax = h_fig.add_axes([h_ax.get_position().x1+0.01, h_ax.get_position().y0, 0.02, h_ax.get_position().height])
-    h_colorbar = plt.colorbar(h_im, cax=h_cax)
-    h_colorbar.ax.tick_params(labelsize=int(18 * v_figsize[0]/16))
+    # Set font sizes according to the figure width
+    d_font_scale = v_figsize[0] / 16
+    d_title_size = max(18, int(24 * d_font_scale))
+    d_label_size = max(16, int(18 * d_font_scale))
+    d_tick_size = max(14, int(18 * d_font_scale))
 
-    # Note: plt.show() is commented out to allow for further customization if needed
+    # Create the figure and display consecutive sonar measurements
+    h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    h_im = h_ax.imshow(m_sonar, aspect="auto", interpolation="none", cmap="viridis",
+                       extent=[d_start_seaking, d_end_seaking, v_range_seaking[-1], 0],
+                       rasterized=True)
+
+    # Display measurement indices and range increasing downward
+    h_ax.set_xlim(d_start_seaking, d_end_seaking)
+    h_ax.set_ylim(10, 0)
+    h_ax.set_yticks(np.arange(0, 11, 2))
+
+    # Set the title, axis labels and tick sizes
+    h_ax.set_title("Vertical Sonar", fontsize=d_title_size, pad=12)
+    h_ax.set_xlabel("Sonar measurement index", fontsize=d_label_size)
+    h_ax.set_ylabel("Range (m)", fontsize=d_label_size)
+    h_ax.tick_params(axis="both", labelsize=d_tick_size)
+
+    # Display the measurement and range grid
+    h_ax.set_axisbelow(False)
+    h_ax.grid(True, color="white", alpha=0.30, linewidth=0.6)
+
+    # Add the colorbar next to the image
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax, pad=0.02, fraction=0.035)
+    h_cbar.set_label(s_colorbar_label, fontsize=d_label_size)
+    h_cbar.ax.tick_params(labelsize=d_tick_size)
+
 
 # %% ../nbs/00_core.ipynb 65
-def f_plot_horizontal_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.ndarray, d_start_micron: int, d_image_width: int, v_range_micron: np.ndarray,v_figsize=(12, 6)) -> None:
+def f_plot_horizontal_sonar_with_angles(
+    m_sonar: np.ndarray,
+    v_angles_rad: np.ndarray,
+    d_start_micron: int,
+    d_image_width: int,
+    v_range_micron: np.ndarray,
+    v_figsize: tuple = (12, 6),
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
     r"""
-    Plot the horizontal sonar data in a 2D image format with angle information.
-    
+    Plot horizontal Micron sonar data as a function of scanning angle and range.
+
     ::: {.callout-note}
-    This function creates a 2D visualization of horizontal sonar data, incorporating angle 
-    information on the x-axis. It's particularly useful for analyzing the angular distribution 
-    of sonar intensities across a full 360-degree scan, allowing for precise localization of 
-    underwater features or objects.
+    The sonar intensity is displayed as a rectangular image.
+    Angles are expressed in degrees and ranges in meters.
+    Even though the range is uniform, to be consistent with potential non-uniform coordinates, we use the `pcolormesh` function for visualization.
     :::
 
     **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_angles)  
-     \ \  - `v_angles_rad`: numpy.ndarray of angle data in radians  
-     \ \  - `d_start_micron`: Integer representing the starting index of the sonar data  
-     \ \  - `d_image_width`: Integer specifying the width of the sonar image in angle steps  
-     \ \  - `v_range_micron`: numpy.ndarray representing the range values of the sonar data  
-     \ \  - `v_figsize`: tuple of figure width and height size  
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_angles)  
+     \ \  - `v_angles_rad`: numpy.ndarray of scanning angles in radians  
+     \ \  - `d_start_micron`: Integer specifying the starting sonar index  
+     \ \  - `d_image_width`: Integer specifying the number of measurements  
+     \ \  - `v_range_micron`: numpy.ndarray of range values in meters  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
 
     **Returns**  
-     \ \  None
+     \ \  None. A Matplotlib figure is created for display or export.
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
-
-    # Generate sample horizontal sonar data
-    d_n_ranges = 397  # 397 bins over 20 meters
-    d_n_angles = 200  # One full revolution
-    m_sonar = np.random.rand(d_n_ranges, d_n_angles)
-    v_range_micron = np.linspace(0, 20, d_n_ranges)  # 20 meters range
-    v_angles_rad = np.linspace(0, 2*np.pi, d_n_angles)
-
-    # Create some artificial features in the sonar data
-    m_sonar[50:70, 30:50] = 0.8  # Simulated object at about 45 degrees
-    m_sonar[100:120, 90:110] = 0.9  # Another object at about 180 degrees
-    m_sonar[30:40, 150:170] = 0.7  # Closer object at about 270 degrees
-
-    # Plot the sonar data
-    f_plot_horizontal_sonar_with_angles(m_sonar, v_angles_rad, d_start_micron=0, d_image_width=200, v_range_micron=v_range_micron)
-    plt.show()
-    ```
-    
-    ::: {.callout-tip collapse=true}
-    #### **Details on the horizontal sonar plot creation with angles**
-
-    1. **Figure Setup**:
-       - Creates a figure with a size of 16x9 inches, suitable for widescreen displays.
-
-    2. **Data Plotting**:
-       - Uses `imshow` to create a 2D color-mapped representation of the sonar data.
-       - The y-axis represents range (up to 20 meters), and the x-axis represents angles (0 to 360 degrees).
-
-    3. **Angle Conversion**:
-       - Converts the input angles from radians to degrees for more intuitive visualization.
-
-    4. **Plot Customization**:
-       - Sets a title "Horizontal Sonar" with large font size.
-       - Labels the x-axis to indicate the angular scale (360 degrees per revolution).
-       - Labels the y-axis to show the range scale (397 bins over 20 meters).
-       - Adjusts tick label sizes for better readability.
-
-    5. **Angular Tick Adjustment**:
-       - Sets custom tick labels for angles, showing degrees from 0° to 360° at 30° intervals.
-
-    6. **Grid Addition**:
-       - Adds a grid to the plot for easier reference of angles and ranges.
-
-    7. **Colorbar Addition**:
-       - Adds a colorbar to the right of the main plot to represent sonar intensity.
-       - Adjusts the colorbar position and size to fit well with the main plot.
-
-    This visualization approach provides a comprehensive view of the sonar data across a full 
-    360-degree scan, allowing for precise angular localization of underwater features or objects. 
-    It's particularly useful for navigation, obstacle detection, and environmental mapping in 
-    autonomous underwater vehicles (AUVs) or remotely operated vehicles (ROVs).
-    :::
-
-    **References**  
-    \ \ None 
-
-    """
-    # Calculate the end index
+    d_start_micron = 194
+    d_image_width = 200
     d_end_micron = d_start_micron + d_image_width
 
-    # Create the figure and axes
-    h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    m_sonar = m_beam_data_micron[:, d_start_micron:d_end_micron]
 
-    # Plot the sonar data
-    h_ax.set_title("Horizontal Sonar", {'fontsize': int(24 * v_figsize[0]/16)})
-    h_ax.set_xlabel('1 revolution (360 degrees) every 200 points', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.set_ylabel('397 bins over 20 meters', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.tick_params(axis='both', labelsize=int(18 * v_figsize[0]/16))
-
-    # Convert angles from radians to degrees
-    v_aux_angles = np.degrees(v_angles_rad[d_start_micron:d_end_micron])
-
-    # Plot sonar with angles
-    h_im = h_ax.imshow(m_sonar, aspect='auto', interpolation='none', extent=[v_aux_angles[0], 360, v_range_micron[-1], 0])
-
-    # Adjust the tick labels
-    h_ax.set_xticks(np.linspace(0, 360, 13))
-    h_ax.set_xticklabels(['0°', '30°', '60°', '90°', '120°', '150°', '180°', '210°', '240°', '270°', '300°', '330°', '360°'])
-
-    # Add grid
-    h_ax.grid()
-
-    # Add colorbar
-    h_cax = h_fig.add_axes([h_ax.get_position().x1 + 0.01, h_ax.get_position().y0, 0.02, h_ax.get_position().height])
-    h_colorbar = plt.colorbar(h_im, cax=h_cax)
-    h_colorbar.ax.tick_params(labelsize=int(18 * v_figsize[0]/16))
-
-    # Note: plt.show() is commented out to allow for further customization if needed
-
-# %% ../nbs/00_core.ipynb 66
-def f_plot_vertical_sonar_with_angles(m_sonar: np.ndarray, v_angles_rad: np.ndarray, d_start: int, d_image_width: int, v_range: np.ndarray, v_figsize=(12,6)) -> None:
-    r"""
-    Plot the vertical sonar data in a 2D image format with angle information.
-    
-    ::: {.callout-note}
-    This function creates a 2D visualization of vertical sonar data, incorporating angle 
-    information on the x-axis. It's particularly useful for analyzing the vertical profile 
-    of underwater environments, allowing for the detection of features such as seafloor 
-    topography, water column structures, or suspended objects across a full 360-degree scan.
-    :::
-
-    **Parameters**  
-     \ \  - `m_sonar`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_angles)  
-     \ \  - `v_angles_rad`: numpy.ndarray of angle data in radians  
-     \ \  - `d_start`: Integer representing the starting index of the sonar data  
-     \ \  - `d_image_width`: Integer specifying the width of the sonar image in angle steps  
-     \ \  - `v_range`: numpy.ndarray representing the range values of the sonar data  
-     \ \  - `v_figsize`: tuple of figure width and height size  
-
-    **Returns**  
-     \ \  None
-
-    **Example**
-    
-    ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
-
-    # Generate sample vertical sonar data
-    d_n_ranges = 50  # 50 bins over 10 meters
-    d_n_angles = 201  # One full revolution
-    m_sonar = np.random.rand(d_n_ranges, d_n_angles)
-    v_range = np.linspace(0, 10, d_n_ranges)  # 10 meters range
-    v_angles_rad = np.linspace(0, 2*np.pi, d_n_angles)
-
-    # Create some artificial features in the sonar data
-    m_sonar[20:30, 30:50] = 0.8  # Simulated seafloor feature at about 45 degrees
-    m_sonar[10:15, 90:110] = 0.9  # Water column structure at about 180 degrees
-    m_sonar[5:10, 150:170] = 0.7  # Near-surface object at about 270 degrees
-
-    # Plot the sonar data
-    f_plot_vertical_sonar_with_angles(m_sonar, v_angles_rad, d_start=0, d_image_width=201, v_range=v_range)
+    f_plot_horizontal_sonar_with_angles2(
+        m_sonar, v_angles_rad_micron, d_start_micron,
+        d_image_width, v_range_micron
+    )
     plt.show()
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the vertical sonar plot creation with angles**
+    #### **Details on the rectangular sonar representation**
 
-    1. **Figure Setup**:
-       - Creates a figure with a size of 16x9 inches, suitable for widescreen displays.
+    1. **Range**: The vertical axis represents range in meters, increasing downward. The displayed range is 0–20 m.
 
-    2. **Data Plotting**:
-       - Uses `imshow` to create a 2D color-mapped representation of the sonar data.
-       - The y-axis represents range (up to 10 meters), and the x-axis represents angles (0 to 360 degrees).
+    2. **Angles**: The selected angles are converted from radians to degrees. The horizontal axis represents the angular interval covered by the selected measurements.
 
-    3. **Angle Conversion**:
-       - Converts the input angles from radians to degrees for more intuitive visualization.
+    3. **Image coordinates**: The sonar columns are equally spaced between the first and last angles using `imshow`. Variations in the angular increment are not represented.
 
-    4. **Plot Customization**:
-       - Sets a title "Vertical Sonar" with large font size.
-       - Labels the x-axis to indicate the angular scale (360 degrees per revolution, 201 points).
-       - Labels the y-axis to show the range scale (50 bins over 10 meters).
-       - Adjusts tick label sizes for better readability.
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
 
-    5. **Angular Tick Adjustment**:
-       - Sets custom tick labels for angles, showing degrees from 0° to 360° at 30° intervals.
-
-    6. **Grid Addition**:
-       - Adds a grid to the plot for easier reference of angles and ranges.
-
-    7. **Colorbar Addition**:
-       - Adds a colorbar to the right of the main plot to represent sonar intensity.
-       - Adjusts the colorbar position and size to fit well with the main plot.
-
-    This visualization approach provides a comprehensive view of the vertical sonar data across 
-    a full 360-degree scan, allowing for analysis of water column structures, seafloor profiling, 
-    and detection of suspended objects. It's particularly useful for environmental monitoring, 
-    bathymetry studies, and vertical obstacle detection in underwater robotics applications.
+    5. **Export**: The figure can be saved as PDF or PNG using Matplotlib.
     :::
 
     **References**  
-    \ \ None
+     \ \ 1. Mallios et al. (2017). Underwater caves sonar data set. *International Journal of Robotics Research*, 36(12), 1247–1251.  
+     \ \ 2. [Matplotlib imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html)  
 
     """
-    # Calculate the end index
-    d_end = d_start + d_image_width
+    # Select and unwrap the scanning angles for the image
+    d_end_micron = d_start_micron + d_image_width
+    v_angle = np.degrees(np.unwrap(v_angles_rad[d_start_micron:d_end_micron]))
 
-    # Create the figure and axes
+    # Set the font sizes according to the figure width
+    d_font_scale = v_figsize[0] / 16
+    d_title_size = max(18, int(24 * d_font_scale))
+    d_label_size = max(16, int(18 * d_font_scale))
+    d_tick_size = max(14, int(18 * d_font_scale))
+
+    # # Create the figure and display the sonar measurements
+    # h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    # h_im = h_ax.imshow(m_sonar, aspect="auto", interpolation="none", cmap="viridis",
+    #                    extent=[v_angle[0], v_angle[-1], v_range_micron[-1], 0])
+
+    # Select and unwrap the scanning angles
+    d_end_micron = d_start_micron + d_image_width
+    v_angle = np.unwrap(np.asarray(v_angles_rad[d_start_micron:d_end_micron], dtype=float))
+    v_range = np.asarray(v_range_micron, dtype=float)
+    
+    # Calculate the angular boundaries required by pcolormesh
+    # Each angle represents the center of a sonar measurement.
+    # Interior boundaries are the midpoints between consecutive angles.
+    # The first and last boundaries use half the spacing to the nearest angle.
+    v_angle_edges = np.empty(len(v_angle) + 1)
+    v_angle_edges[1:-1] = (v_angle[:-1] + v_angle[1:]) / 2
+    v_angle_edges[0] = v_angle[0] - (v_angle[1] - v_angle[0]) / 2
+    v_angle_edges[-1] = v_angle[-1] + (v_angle[-1] - v_angle[-2]) / 2
+    
+    # Calculate the range boundaries using the same method
+    # The first boundary cannot be negative because range starts at zero.
+    v_range_edges = np.empty(len(v_range) + 1)
+    v_range_edges[1:-1] = (v_range[:-1] + v_range[1:]) / 2
+    v_range_edges[0] = max(0, v_range[0] - (v_range[1] - v_range[0]) / 2)
+    v_range_edges[-1] = v_range[-1] + (v_range[-1] - v_range[-2]) / 2
+    
+    # Create the figure and plot sonar intensity using measured coordinates
     h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    h_im = h_ax.pcolormesh(np.degrees(v_angle_edges), v_range_edges, m_sonar,
+                           cmap="viridis", shading="flat", rasterized=True)
 
-    # Plot the sonar data
-    h_ax.set_title("Vertical Sonar", {'fontsize': int(24 * v_figsize[0]/16)})
-    h_ax.set_xlabel('1 revolution (360 degrees) every 201 points', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.set_ylabel('50 bins over 10 meters', {'fontsize': int(18 * v_figsize[0]/16)})
-    h_ax.tick_params(axis='both', labelsize=int(18 * v_figsize[0]/16))
+    # h_im = h_ax.imshow(m_sonar, aspect="auto", interpolation="none", cmap="viridis",
+    #                    extent=[0, 360, v_range_micron[-1], 0])
 
-    # Convert angles from radians to degrees
-    v_aux_angles = np.degrees(v_angles_rad[d_start:d_end])
+    # Set the angular and range coordinates
+    h_ax.set_xticks(np.arange(0, 361, 30))
+    h_ax.set_xlim(0, 360)
+    h_ax.set_ylim(20, 0)
+    h_ax.set_yticks(np.arange(0, 21, 5))
 
-    # Plot sonar with angles
-    h_im = h_ax.imshow(m_sonar, aspect='auto', interpolation='none', extent=[v_aux_angles[0], 360, v_range[-1], 0])
+    # Set the figure title, labels and tick sizes
+    h_ax.set_title("Horizontal Sonar", fontsize=d_title_size, pad=12)
+    h_ax.set_xlabel("1 revolution (360 degrees) every 200 points", fontsize=d_label_size)
+    h_ax.set_ylabel("397 bins over 20 meters", fontsize=d_label_size)
+    h_ax.tick_params(axis="both", labelsize=d_tick_size)
 
-    # Adjust the tick labels
-    h_ax.set_xticks(np.linspace(0, 360, 13))
-    h_ax.set_xticklabels(['0°', '30°', '60°', '90°', '120°', '150°', '180°', '210°', '240°', '270°', '300°', '330°', '360°'])
+    # Add the colorbar next to the image
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax, pad=0.02, fraction=0.035)
+    h_cbar.set_label(s_colorbar_label, fontsize=d_label_size)
+    h_cbar.ax.tick_params(labelsize=d_tick_size)
+    
+    # Display the angular and range grid
+    h_ax.set_axisbelow(False)
+    h_ax.grid(True, color="white", alpha=0.30, linewidth=0.6)
 
-    # Add grid
-    h_ax.grid()
 
-    # Add colorbar
-    h_cax = h_fig.add_axes([h_ax.get_position().x1 + 0.01, h_ax.get_position().y0, 0.02, h_ax.get_position().height])
-    h_colorbar = plt.colorbar(h_im, cax=h_cax)
-    h_colorbar.ax.tick_params(labelsize=int(18 * v_figsize[0]/16))
+# %% ../nbs/00_core.ipynb 66
 
-    # Note: plt.show() is commented out to allow for further customization if needed
+def f_plot_vertical_sonar_with_angles(
+    m_sonar: np.ndarray,
+    v_angles_rad: np.ndarray,
+    d_start: int,
+    d_image_width: int,
+    v_range: np.ndarray,
+    v_figsize: tuple = (12, 6),
+    s_colorbar_label: str = "Sonar intensity (in dB)"
+) -> None:
+    r"""
+    Plot vertical SeaKing sonar data as a function of scanning angle and range.
+
+    ::: {.callout-note}
+    The sonar intensity is displayed as a rectangular image.
+    Angles are expressed in degrees and ranges in meters.
+    :::
+
+    **Parameters**  
+     \ \  - `m_sonar`: numpy.ndarray containing sonar intensities, shape (n_ranges, n_angles)  
+     \ \  - `v_angles_rad`: numpy.ndarray of scanning angles in radians  
+     \ \  - `d_start`: Integer specifying the starting sonar index  
+     \ \  - `d_image_width`: Integer specifying the number of measurements  
+     \ \  - `v_range`: numpy.ndarray of range values in meters  
+     \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_colorbar_label`: String used for the colorbar label  
+
+    **Returns**  
+     \ \  None. A Matplotlib figure is created for display or export.
+
+    **Example**
+
+    ```python
+    d_start_seaking = 95
+    d_image_width = 201
+    d_end_seaking = d_start_seaking + d_image_width
+
+    m_sonar = m_beam_data_seaking[:, d_start_seaking:d_end_seaking]
+
+    f_plot_vertical_sonar_with_angles2(
+        m_sonar, v_angles_rad_seaking, d_start_seaking,
+        d_image_width, v_range_seaking
+    )
+    plt.show()
+    ```
+
+    ::: {.callout-tip collapse=true}
+    #### **Details on the rectangular sonar representation**
+
+    1. **Range**: The vertical axis represents range in meters, increasing downward. The displayed range is 0–10 m.
+
+    2. **Angles**: The selected angles are unwrapped and converted from radians to degrees.
+
+    3. **Bin boundaries**: Each measurement is treated as the center of a cell. Interior boundaries are calculated from the midpoints of consecutive coordinates. The first and last boundaries are extrapolated using half the spacing between adjacent measurements.
+
+    4. **Intensity**: Sonar intensities are represented using the Viridis colormap.
+
+    5. **Export**: The sonar image is rasterized, while the axes and text remain vector elements when saved as PDF.
+    :::
+
+    **References**  
+     \ \ 1. Mallios et al. (2017). Underwater caves sonar data set. *International Journal of Robotics Research*, 36(12), 1247–1251.  
+     \ \ 2. [Matplotlib pcolormesh](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.pcolormesh.html)  
+
+    """
+    # Select and unwrap the scanning angles for the image
+    d_end = d_start + d_image_width
+    v_angle = np.unwrap(np.asarray(v_angles_rad[d_start:d_end], dtype=float))
+    v_range = np.asarray(v_range, dtype=float)
+
+    # Calculate the angular boundaries required by pcolormesh
+    # Each angle is the center of a measurement. Interior boundaries are midpoints.
+    # The first and last boundaries use half the spacing to the nearest angle.
+    v_angle_edges = np.empty(len(v_angle) + 1)
+    v_angle_edges[1:-1] = (v_angle[:-1] + v_angle[1:]) / 2
+    v_angle_edges[0] = v_angle[0] - (v_angle[1] - v_angle[0]) / 2
+    v_angle_edges[-1] = v_angle[-1] + (v_angle[-1] - v_angle[-2]) / 2
+
+    # Calculate the range boundaries using the same method
+    # The first boundary is limited to zero because range cannot be negative.
+    v_range_edges = np.empty(len(v_range) + 1)
+    v_range_edges[1:-1] = (v_range[:-1] + v_range[1:]) / 2
+    v_range_edges[0] = max(0, v_range[0] - (v_range[1] - v_range[0]) / 2)
+    v_range_edges[-1] = v_range[-1] + (v_range[-1] - v_range[-2]) / 2
+
+    # Set the font sizes according to the figure width
+    d_font_scale = v_figsize[0] / 16
+    d_title_size = max(18, int(24 * d_font_scale))
+    d_label_size = max(16, int(18 * d_font_scale))
+    d_tick_size = max(14, int(18 * d_font_scale))
+
+    # Create the figure and plot the sonar measurements
+    h_fig, h_ax = plt.subplots(figsize=v_figsize)
+    h_im = h_ax.pcolormesh(np.degrees(v_angle_edges), v_range_edges, m_sonar,
+                           cmap="viridis", shading="flat", rasterized=True)
+
+    # Set the angular and range coordinates
+    h_ax.set_xticks(np.arange(0, 361, 30))
+    h_ax.set_xlim(0, 360)
+    h_ax.set_ylim(10, 0)
+    h_ax.set_yticks(np.arange(0, 11, 2))
+
+    # Set the figure title, labels and tick sizes
+    h_ax.set_title("Vertical Sonar", fontsize=d_title_size, pad=12)
+    h_ax.set_xlabel("1 revolution (360 degrees) every 201 points", fontsize=d_label_size)
+    h_ax.set_ylabel("50 bins over 10 meters", fontsize=d_label_size)
+    h_ax.tick_params(axis="both", labelsize=d_tick_size)
+
+    # Display the angular and range grid over the image
+    h_ax.set_axisbelow(False)
+    h_ax.grid(True, color="white", alpha=0.30, linewidth=0.6)
+
+    # Add the colorbar next to the image
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax, pad=0.02, fraction=0.035)
+    h_cbar.set_label(s_colorbar_label, fontsize=d_label_size)
+    h_cbar.ax.tick_params(labelsize=d_tick_size)
 
 # %% ../nbs/00_core.ipynb 68
 def f_animation_AUV_micron_trajectory(m_interp_pos_micron_final: np.ndarray, 
@@ -3633,393 +3672,542 @@ def f_create_polar_sonar_animation(m_sonarReceivedIntensity_micron_final: np.nda
     return h_ani
 
 # %% ../nbs/00_core.ipynb 71
-def f_micron_with_trajectory(m_interp_pos_micron_final: np.ndarray, 
-                             m_sonarReceivedIntensity_micron_final: np.ndarray, 
-                             v_range_micron: np.ndarray) -> widgets.interactive:
+def f_micron_with_trajectory(
+    m_interp_pos_micron_final: np.ndarray,
+    m_sonarReceivedIntensity_micron_final: np.ndarray,
+    v_range_micron: np.ndarray
+) -> widgets.VBox:
     r"""
-    Create an interactive visualization of AUV trajectory and sonar data.
-    
+    Display the AUV trajectory and horizontal Micron sonar data interactively.
+
     ::: {.callout-note}
-    This function generates an interactive plot combining the AUV's 3D trajectory with its 
-    horizontal sonar data. It allows users to explore different segments of the mission 
-    using a slider, providing a comprehensive view of the AUV's movement and the 
-    underwater environment it's scanning.
+    The figure contains a geographic reference image, two views of the AUV
+    trajectory, and the horizontal sonar measurements. A slider selects
+    consecutive segments of the mission.
     :::
 
-    **Parameters**  
-     \ \  - `m_interp_pos_micron_final`: numpy.ndarray of interpolated AUV position data, shape (n_points, 3)  
-     \ \  - `m_sonarReceivedIntensity_micron_final`: numpy.ndarray of sonar intensity data, shape (n_ranges, n_points)  
-     \ \  - `v_range_micron`: numpy.ndarray representing the range values of the sonar data  
+    **Parameters**
+     \ \  - `m_interp_pos_micron_final`: numpy.ndarray of AUV positions, shape (n_points, 3)
+     \ \  - `m_sonarReceivedIntensity_micron_final`: numpy.ndarray of sonar intensities, shape (n_ranges, n_points)
+     \ \  - `v_range_micron`: numpy.ndarray of range values in meters
 
-    **Returns**  
-     \ \  ipywidgets.interactive: Interactive widget for exploring the AUV trajectory and sonar data  
+    **Returns**
+     \ \  widgets.VBox: Widget containing the slider and rendered Matplotlib figure
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
-    from ipywidgets import interactive
-    from IPython.display import display
-
-    # Generate sample data
-    d_n_points = 50000
-    d_n_ranges = 397
-
-    # AUV trajectory data
-    m_interp_pos_micron_final = np.column_stack((
-        np.linspace(0, 100, d_n_points),  # x
-        10 * np.sin(np.linspace(0, 8*np.pi, d_n_points)),  # y
-        -5 * np.cos(np.linspace(0, 4*np.pi, d_n_points))   # z
-    ))
-
-    # Sonar intensity data
-    m_sonarReceivedIntensity_micron_final = np.random.rand(d_n_ranges, d_n_points)
-    v_range_micron = np.linspace(0, 20, d_n_ranges)
-
-    # Create interactive widget
-    widget = f_micron_with_trajectory(m_interp_pos_micron_final, 
-                                      m_sonarReceivedIntensity_micron_final, 
-                                      v_range_micron)
-
-    # Display the widget
-    display(widget)
+    h_widget = f_micron_with_trajectory2(
+        m_xyz_pos_micron,
+        m_beam_data_micron,
+        v_range_micron
+    )
+    display(h_widget)
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the interactive visualization process**
+    #### **Details on the interactive visualization**
 
-    1. **Image Loading**:
-       - Loads and resizes a background image (e.g., satellite view of the mission area) for context.
+    1. **Trajectory**: The complete trajectory is purple, while the selected segment and its endpoint are orange. Mission start and end positions are green and red.
 
-    2. **Update Function**:
-       - Defines `update` function that is called whenever the slider value changes.
-       - Creates a new figure for each update with a complex grid layout.
+    2. **Views**: Two orthographic projections show the trajectory from above and in perspective. Z tick labels are hidden in the top view.
 
-    3. **Trajectory Visualization**:
-       - Plots the full AUV trajectory and the current segment in two 3D subplots.
-       - One subplot shows a top-down view, the other a perspective view.
-       - Uses color-coding for start and end points, and different colors for full and current trajectories.
+    3. **Coordinates**: The vertical coordinate is inverted for display, following the original implementation.
 
-    4. **Sonar Data Visualization**:
-       - Displays the horizontal sonar data as a 2D color plot below the trajectory plots.
-       - Shows a segment of sonar data corresponding to the current position in the trajectory.
+    4. **Sonar**: The selected measurements are displayed using Viridis, with range increasing downward.
 
-    5. **Layout and Styling**:
-       - Uses a grid layout to organize the background image, 3D trajectory plots, and sonar data plot.
-       - Applies consistent styling, including font sizes and color schemes.
+    5. **Slider**: Each selection contains 1400 consecutive measurements. The slider advances by 200 indices.
 
-    6. **Interactive Widget Creation**:
-       - Creates an interactive slider widget for selecting different segments of the mission data.
-       - Links the slider to the update function for dynamic visualization.
-
-    This approach provides an intuitive and interactive way to explore the relationship between 
-    the AUV's movement through 3D space and the sonar data it collects, enabling detailed 
-    analysis of the mission data and environmental features.
+    6. **Updates**: The figure and its axes are created once. Slider changes update existing trajectory lines and sonar image data before rendering the new view.
     :::
 
-    **References**  
-    \ \ 1. [ipywidgets Documentation](https://ipywidgets.readthedocs.io/en/latest/)  
+    **References**
+     \ \ 1. [Matplotlib 3D plotting](https://matplotlib.org/stable/users/explain/toolkits/mplot3d.html)
+     \ \ 2. [ipywidgets Documentation](https://ipywidgets.readthedocs.io/en/latest/)
 
     """
-    # Load and resize the image
-    m_im = Image.open(os.path.join('.','img','CavesGoogleEarth2.jpg'))
-    t_resize = (800, 600)
-    m_im = m_im.resize(t_resize)
+    # Load the geographic reference image
+    m_im = Image.open(os.path.join(".", "img", "CavesGoogleEarth2.jpg"))
+    m_im = m_im.resize((800, 600))
+
+    # Prepare the complete trajectory without modifying the input data
+    m_trajectory_tot = np.asarray(m_interp_pos_micron_final).copy()
+    m_trajectory_tot[:, 2] = -m_trajectory_tot[:, 2]
+
+    # Define the measurement interval
+    d_image_width = 1400
+    d_n_points = min(len(m_trajectory_tot), m_sonarReceivedIntensity_micron_final.shape[1])
+    d_start = 194
+    d_end = d_start + d_image_width
+
+    if d_n_points < d_end:
+        raise ValueError("Not enough aligned Micron measurements for the selected interval.")
+
+    # Select the initial trajectory and sonar measurements
+    m_trajectory = m_trajectory_tot[d_start:d_end, :]
+    m_sonar = m_sonarReceivedIntensity_micron_final[:, d_start:d_end]
+
+    # Create the figure only once
+    h_fig = plt.figure(figsize=(16, 9), facecolor="white")
+    h_gs = gridspec.GridSpec(6, 6, figure=h_fig, wspace=0.1, hspace=0.35)
+
+    # Display the geographic reference image
+    h_ax_image = h_fig.add_subplot(h_gs[0:3, 0:2])
+    h_ax_image.imshow(m_im)
+    h_ax_image.axis("off")
+
+    # Define the two trajectory views
+    t_colors = ("#FF6666", "#005533", "#1199EE")
+    l_views = [
+        (h_gs[0:3, 2:4], -90, 90, -90),
+        (h_gs[0:3, 4:6], 30, 45, 0)
+    ]
+
+    # Store the plotted artists that will change with the slider
+    l_selected_lines = []
+    l_current_points = []
+
+    for d_i, (h_position, d_elev, d_azim, d_roll) in enumerate(l_views):
+        # Create the 3D view
+        h_ax = h_fig.add_subplot(h_position, projection="3d", proj_type="ortho")
+        h_ax.view_init(elev=d_elev, azim=d_azim, roll=d_roll)
+
+        # Set colored XYZ axes with approximately six major ticks
+        for h_axis, s_color in zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors):
+            h_axis.set_label_text(f"{h_axis.axis_name.upper()} (m)")
+            h_axis.label.set_color(s_color)
+            h_axis.label.set_fontsize(16)
+            h_axis.line.set_color(s_color)
+            h_axis.set_tick_params(colors=s_color)
+            h_axis.set_major_locator(MaxNLocator(nbins=5))
+
+        h_ax.tick_params(labelsize=14, pad=2)
+
+        # Adjust the X-axis tick spacing and hide Z labels in the top view
+        if d_i == 0:
+            h_ax.xaxis.set_tick_params(pad=6)
+            for h_label in h_ax.zaxis.get_ticklabels():
+                h_label.set_visible(False)
+            h_ax.set_zlabel("")
+
+        # Plot the complete trajectory
+        h_ax.plot(
+            *m_trajectory_tot.T,
+            color="purple",
+            linewidth=1.2,
+            label="Trajectory"
+        )
+
+        # Plot the selected segment and retain its artist for updates
+        h_selected, = h_ax.plot(
+            *m_trajectory.T,
+            color="orange",
+            linewidth=2,
+            label="Selected segment"
+        )
+        l_selected_lines.append(h_selected)
+
+        # Mark the mission start and end
+        h_ax.scatter(*m_trajectory_tot[0], color="green", s=35, label="Start")
+        h_ax.scatter(*m_trajectory_tot[-1], color="red", s=35, label="End")
+
+        # Mark the current segment endpoint with an updateable 3D marker
+        h_current, = h_ax.plot(
+            [m_trajectory[-1, 0]],
+            [m_trajectory[-1, 1]],
+            [m_trajectory[-1, 2]],
+            linestyle="none",
+            marker="o",
+            markersize=7,
+            color="orange"
+        )
+        l_current_points.append(h_current)
+
+        # Display the legend above each 3D view
+        h_ax.legend(
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.92),
+            ncol=2,
+            fontsize=15,
+            frameon=False,
+            columnspacing=0.7,
+            handlelength=1.5
+        )
+
+    # Create the horizontal sonar plot only once
+    h_ax_sonar = h_fig.add_subplot(h_gs[3:6, 0:6])
+    h_im = h_ax_sonar.imshow(
+        m_sonar,
+        aspect="auto",
+        interpolation="none",
+        cmap="viridis",
+        extent=[d_start, d_end, v_range_micron[-1], 0],
+        rasterized=True
+    )
+
+    # Set the sonar title, axes and tick sizes
+    h_ax_sonar.set_title("Horizontal Sonar", fontsize=22, pad=12)
+    h_ax_sonar.set_xlabel("1 revolution every 200 points", fontsize=18)
+    h_ax_sonar.set_ylabel("Range (m)", fontsize=18)
+    h_ax_sonar.set_ylim(20, 0)
+    h_ax_sonar.set_yticks(np.arange(0, 21, 4))
+    h_ax_sonar.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+    h_ax_sonar.tick_params(axis="both", labelsize=18)
+
+    # Display the grid over the sonar measurements
+    h_ax_sonar.set_axisbelow(False)
+    h_ax_sonar.grid(True, color="white", alpha=0.30, linewidth=0.6)
+
+    # Create the colorbar only once
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax_sonar, pad=0.02, fraction=0.025)
+    h_cbar.set_label("Sonar intensity (in dB)", fontsize=16)
+    h_cbar.ax.tick_params(labelsize=14)
+
+    # Create an image widget for displaying the rendered figure
+    h_image = widgets.Image(
+        format="png",
+        layout=widgets.Layout(width="100%", margin="0", padding="0")
+    )
 
     def update(d_index):
-        # Clear previous output
-        clear_output(wait=True)
+        # Select the new measurements
+        d_end = d_index + d_image_width
+        m_trajectory = m_trajectory_tot[d_index:d_end, :]
+        m_sonar = m_sonarReceivedIntensity_micron_final[:, d_index:d_end]
 
-        d_image_width = 1400
-        d_start_micron = d_index
-        d_end_micron = d_start_micron + d_image_width
+        # Update the selected trajectory and its endpoint in both 3D views
+        for h_selected, h_current in zip(l_selected_lines, l_current_points):
+            h_selected.set_data_3d(*m_trajectory.T)
+            h_current.set_data_3d(
+                [m_trajectory[-1, 0]],
+                [m_trajectory[-1, 1]],
+                [m_trajectory[-1, 2]]
+            )
 
-        # Create a 3D trajectory
-        m_trajectory = m_interp_pos_micron_final[d_start_micron:d_end_micron,:].copy()
-        m_trajectory[:,2] = -m_trajectory[:,2]
+        # Update the existing sonar image and its horizontal coordinates
+        h_im.set_data(m_sonar)
+        h_im.set_extent([d_index, d_end, v_range_micron[-1], 0])
+        h_ax_sonar.set_xlim(d_index, d_end)
+        h_ax_sonar.set_ylim(20, 0)
 
-        m_trajectory_tot = m_interp_pos_micron_final.copy()
-        m_trajectory_tot[:,2] = -m_trajectory_tot[:,2]
+        # Render the updated figure into the image widget
+        h_buffer = BytesIO()
+        h_fig.savefig(
+            h_buffer,
+            format="png",
+            dpi=120,
+            bbox_inches="tight",
+            pad_inches=0.03
+        )
+        h_image.value = h_buffer.getvalue()
+        h_buffer.close()
 
-        # Create the figure and subplots
-        h_fig = plt.figure(figsize=(16, 9), facecolor='white')
-        h_gs = gridspec.GridSpec(6, 6, wspace=0.1, hspace=0.1)
-
-        h_ax1 = plt.subplot(h_gs[0:3, 0:2])
-        h_ax1.axis('off')
-        plt.imshow(m_im)
-
-        # First 3D plot
-        h_ax = h_fig.add_subplot(h_gs[0:3, 2:4], projection="3d", proj_type="ortho")
-
-        t_colors = ("#FF6666", "#005533", "#1199EE")  # Colorblind-safe RGB
-        for d_i, (h_axis, s_c) in enumerate(zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors)):
-            s_axlabel = h_axis.axis_name
-            h_axis.set_label_text(s_axlabel)
-            h_axis.label.set_color(s_c)
-            h_axis.line.set_color(s_c)
-            h_axis.set_tick_params(colors=s_c)
-
-        h_ax.view_init(elev=-90, azim=90, roll=-90)
-
-        # Total 3D trajectory
-        h_ax.plot(m_trajectory_tot[:, 0], m_trajectory_tot[:, 1], m_trajectory_tot[:, 2], label="Trajectory", color='purple')
-        h_ax.scatter(m_trajectory_tot[0, 0], m_trajectory_tot[0, 1], m_trajectory_tot[0, 2], color='green', label='Start')
-        h_ax.scatter(m_trajectory_tot[-1, 0], m_trajectory_tot[-1, 1], m_trajectory_tot[-1, 2], color='red', label='End')
-        h_ax.legend()
-
-        # Current segment in orange
-        h_ax.plot(m_trajectory[:, 0], m_trajectory[:, 1], m_trajectory[:, 2], color='orange')
-        h_ax.scatter(m_trajectory[0, 0], m_trajectory[0, 1], m_trajectory[0, 2], color='green')
-        h_ax.scatter(m_trajectory[-1, 0], m_trajectory[-1, 1], m_trajectory[-1, 2], color='red')
-
-        # Second 3D plot
-        h_ax = h_fig.add_subplot(h_gs[0:3, 4:6], projection="3d", proj_type="ortho")
-
-        for d_i, (h_axis, s_c) in enumerate(zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors)):
-            s_axlabel = h_axis.axis_name
-            h_axis.set_label_text(s_axlabel)
-            h_axis.label.set_color(s_c)
-            h_axis.line.set_color(s_c)
-            h_axis.set_tick_params(colors=s_c)
-
-        h_ax.view_init(elev=30, azim=45, roll=0)
-
-        # Total trajectory again
-        h_ax.plot(m_trajectory_tot[:, 0], m_trajectory_tot[:, 1], m_trajectory_tot[:, 2], label="Trajectory", color='purple')
-        h_ax.scatter(m_trajectory_tot[0, 0], m_trajectory_tot[0, 1], m_trajectory_tot[0, 2], color='green', label='Start')
-        h_ax.scatter(m_trajectory_tot[-1, 0], m_trajectory_tot[-1, 1], m_trajectory_tot[-1, 2], color='red', label='End')
-        h_ax.legend()
-
-        # Current segment in orange
-        h_ax.plot(m_trajectory[:, 0], m_trajectory[:, 1], m_trajectory[:, 2], color='orange')
-        h_ax.scatter(m_trajectory[0, 0], m_trajectory[0, 1], m_trajectory[0, 2], color='green')
-        h_ax.scatter(m_trajectory[-1, 0], m_trajectory[-1, 1], m_trajectory[-1, 2], color='red')
-
-        # Sonar data
-        m_sonar_micron = m_sonarReceivedIntensity_micron_final[:, d_start_micron:d_end_micron].copy()
-
-        h_ax2 = plt.subplot(h_gs[3:6, 0:6])
-        h_ax2.set_title(" "*50 + "Horizontal Sonar", {'fontsize': 24})
-        h_ax2.set_xlabel('1 revolution every 200 points', {'fontsize': 18})
-        h_ax2.set_ylabel('397 bins over 20 meters', {'fontsize': 18})
-        h_im = h_ax2.imshow(m_sonar_micron, aspect='auto', interpolation='none', extent=[d_start_micron, d_end_micron, v_range_micron[-1], 0])
-
-        # Colorbar
-        h_cax = h_fig.add_axes([h_ax2.get_position().x1+0.01, h_ax2.get_position().y0, 0.02, h_ax2.get_position().height])
-        h_colorbar = plt.colorbar(h_im, cax=h_cax)
-        h_colorbar.ax.tick_params(labelsize=18)
-
-        # Show the figure
-        plt.show()
-
-        return h_fig
-
-    h_slider = widgets.IntSlider(min=194, max=45587-1400-1, step=200, value=194)
-
-    h_widget_micron_trajectory = interactive(
-        update,
-        d_index=h_slider
+    # Create the slider with continuous updates enabled
+    h_slider = widgets.IntSlider(
+        min=d_start,
+        max=d_n_points - d_image_width,
+        step=200,
+        value=d_start,
+        description="Index",
+        continuous_update=True,
+        layout=widgets.Layout(margin="0")
     )
-    
+
+    # Update the existing artists when the slider value changes
+    def f_on_slider_change(h_change):
+        if h_change["name"] == "value":
+            update(h_change["new"])
+
+    h_slider.observe(f_on_slider_change, names="value")
+
+    # Arrange the slider and figure without additional widget spacing
+    h_widget_micron_trajectory = widgets.VBox(
+        [h_slider, h_image],
+        layout=widgets.Layout(
+            gap="0px",
+            margin="0",
+            padding="0",
+            align_items="stretch"
+        )
+    )
+
+    # Render the initial figure and close the pyplot window
+    update(d_start)
+    plt.close(h_fig)
+
     return h_widget_micron_trajectory
+    
 
 # %% ../nbs/00_core.ipynb 72
-def f_seaking_with_trajectory(m_interp_pos_micron_final: np.ndarray, 
-                              m_sonarReceivedIntensity_micron_final: np.ndarray, 
-                              v_range_micron: np.ndarray) -> widgets.interactive:
+def f_seaking_with_trajectory(
+    m_interp_pos_seaking_final: np.ndarray,
+    m_sonarReceivedIntensity_seaking_final: np.ndarray,
+    v_range_seaking: np.ndarray
+) -> widgets.VBox:
     r"""
-    Create an interactive visualization of AUV trajectory and vertical sonar data.
-    
+    Display the AUV trajectory and vertical SeaKing sonar data interactively.
+
     ::: {.callout-note}
-    This function generates an interactive plot combining the AUV's 3D trajectory with its 
-    vertical sonar data. It allows users to explore different segments of the mission 
-    using a slider, providing a comprehensive view of the AUV's movement and the 
-    vertical profile of the underwater environment it's scanning.
+    The figure contains a geographic reference image, two views of the AUV
+    trajectory, and the vertical sonar measurements. A slider selects
+    consecutive segments of the mission.
     :::
 
-    **Parameters**  
-     \ \  - `m_interp_pos_micron_final`: numpy.ndarray of interpolated AUV position data, shape (n_points, 3)  
-     \ \  - `m_sonarReceivedIntensity_micron_final`: numpy.ndarray of vertical sonar intensity data, shape (n_ranges, n_points)  
-     \ \  - `v_range_micron`: numpy.ndarray representing the range values of the sonar data  
+    **Parameters**
+     \ \  - `m_interp_pos_seaking_final`: numpy.ndarray of AUV positions aligned with SeaKing measurements, shape (n_points, 3)
+     \ \  - `m_sonarReceivedIntensity_seaking_final`: numpy.ndarray of sonar intensities, shape (n_ranges, n_points)
+     \ \  - `v_range_seaking`: numpy.ndarray of range values in meters
 
-    **Returns**  
-     \ \  ipywidgets.interactive: Interactive widget for exploring the AUV trajectory and vertical sonar data  
+    **Returns**
+     \ \  widgets.VBox: Widget containing the slider and rendered Matplotlib figure
 
     **Example**
-    
+
     ```python
-    import numpy as np
-    import matplotlib.pyplot as plt
-    from ipywidgets import interactive
-    from IPython.display import display
-
-    # Generate sample data
-    d_n_points = 100000
-    d_n_ranges = 50
-
-    # AUV trajectory data
-    m_interp_pos_micron_final = np.column_stack((
-        np.linspace(0, 100, d_n_points),  # x
-        10 * np.sin(np.linspace(0, 8*np.pi, d_n_points)),  # y
-        -5 * np.cos(np.linspace(0, 4*np.pi, d_n_points))   # z
-    ))
-
-    # Vertical sonar intensity data
-    m_sonarReceivedIntensity_micron_final = np.random.rand(d_n_ranges, d_n_points)
-    v_range_micron = np.linspace(0, 10, d_n_ranges)
-
-    # Create interactive widget
-    widget = f_seaking_with_trajectory(m_interp_pos_micron_final, 
-                                       m_sonarReceivedIntensity_micron_final, 
-                                       v_range_micron)
-
-    # Display the widget
-    display(widget)
+    h_widget = f_seaking_with_trajectory2(
+        m_xyz_pos_seaking,
+        m_beam_data_seaking,
+        v_range_seaking
+    )
+    display(h_widget)
     ```
-    
+
     ::: {.callout-tip collapse=true}
-    #### **Details on the interactive visualization process**
+    #### **Details on the trajectory and sonar representation**
 
-    1. **Image Loading**:
-       - Loads and resizes a background image (e.g., satellite view of the mission area) for context.
+    1. **Trajectory**: The complete trajectory is purple, the selected segment
+       is orange, and the mission start and end positions are green and red.
 
-    2. **Update Function**:
-       - Defines `update` function that is called whenever the slider value changes.
-       - Creates a new figure for each update with a complex grid layout.
+    2. **Views**: Two orthographic projections display the trajectory from
+       above and in perspective. Z tick labels are hidden in the top view.
 
-    3. **Trajectory Visualization**:
-       - Plots the full AUV trajectory and the current segment in two 3D subplots.
-       - One subplot shows a top-down view, the other a perspective view.
-       - Uses color-coding for start and end points, and different colors for full and current trajectories.
+    3. **Coordinates**: The vertical coordinate is inverted for display,
+       following the original implementation.
 
-    4. **Vertical Sonar Data Visualization**:
-       - Displays the vertical sonar data as a 2D color plot below the trajectory plots.
-       - Shows a segment of sonar data corresponding to the current position in the trajectory.
-       - The y-axis represents depth (50 bins over 10 meters), providing a vertical profile view.
+    4. **Sonar**: The selected SeaKing measurements are displayed using
+       Viridis, with range increasing downward from 0 to 10 m.
 
-    5. **Layout and Styling**:
-       - Uses a grid layout to organize the background image, 3D trajectory plots, and sonar data plot.
-       - Applies consistent styling, including font sizes and color schemes.
+    5. **Slider**: Each selection contains 1400 consecutive measurements.
+       The slider advances by 200 indices and updates while dragging.
 
-    6. **Interactive Widget Creation**:
-       - Creates an interactive slider widget for selecting different segments of the mission data.
-       - Links the slider to the update function for dynamic visualization.
-
-    This approach provides an intuitive and interactive way to explore the relationship between 
-    the AUV's movement through 3D space and the vertical sonar data it collects, enabling detailed 
-    analysis of the mission data, bathymetry, and vertical environmental features.
+    6. **Updates**: The figure is created once. Slider changes update the
+       existing trajectory lines, endpoint markers, and sonar image.
     :::
 
-    **References**  
-    \ \ 1. [ipywidgets Documentation](https://ipywidgets.readthedocs.io/en/latest/)  
+    **References**
+     \ \  1. [Matplotlib 3D plotting](https://matplotlib.org/stable/users/explain/toolkits/mplot3d.html)
+     \ \  2. [ipywidgets Documentation](https://ipywidgets.readthedocs.io/en/latest/)
 
     """
-    # Load and resize the image
-    m_im = Image.open(os.path.join('.','img','CavesGoogleEarth2.jpg'))
-    t_resize = (800, 600)
-    m_im = m_im.resize(t_resize)
+    # Load the geographic reference image
+    m_im = Image.open(os.path.join(".", "img", "CavesGoogleEarth2.jpg"))
+    m_im = m_im.resize((800, 600))
+
+    # Prepare the complete trajectory without modifying the input data
+    m_trajectory_tot = np.asarray(m_interp_pos_seaking_final).copy()
+    m_trajectory_tot[:, 2] = -m_trajectory_tot[:, 2]
+
+    # Define the measurement interval
+    d_image_width = 1400
+    d_n_points = min(len(m_trajectory_tot), m_sonarReceivedIntensity_seaking_final.shape[1])
+    d_start = 95
+    d_end = d_start + d_image_width
+
+    if d_n_points < d_end:
+        raise ValueError("Not enough aligned SeaKing measurements for the selected interval.")
+
+    # Select the initial trajectory and sonar measurements
+    m_trajectory = m_trajectory_tot[d_start:d_end, :]
+    m_sonar = m_sonarReceivedIntensity_seaking_final[:, d_start:d_end]
+
+    # Create the figure only once
+    h_fig = plt.figure(figsize=(16, 9), facecolor="white")
+    h_gs = gridspec.GridSpec(6, 6, figure=h_fig, wspace=0.1, hspace=0.35)
+
+    # Display the geographic reference image
+    h_ax_image = h_fig.add_subplot(h_gs[0:3, 0:2])
+    h_ax_image.imshow(m_im)
+    h_ax_image.axis("off")
+
+    # Define the two trajectory views
+    t_colors = ("#FF6666", "#005533", "#1199EE")
+    l_views = [
+        (h_gs[0:3, 2:4], -90, 90, -90),
+        (h_gs[0:3, 4:6], 30, 45, 0)
+    ]
+
+    # Store the artists that will change with the slider
+    l_selected_lines = []
+    l_current_points = []
+
+    for d_i, (h_position, d_elev, d_azim, d_roll) in enumerate(l_views):
+        # Create the 3D view
+        h_ax = h_fig.add_subplot(h_position, projection="3d", proj_type="ortho")
+        h_ax.view_init(elev=d_elev, azim=d_azim, roll=d_roll)
+
+        # Set colored XYZ axes with approximately six major ticks
+        for h_axis, s_color in zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors):
+            h_axis.set_label_text(f"{h_axis.axis_name.upper()} (m)")
+            h_axis.label.set_color(s_color)
+            h_axis.label.set_fontsize(16)
+            h_axis.line.set_color(s_color)
+            h_axis.set_tick_params(colors=s_color)
+            h_axis.set_major_locator(MaxNLocator(nbins=5))
+
+        h_ax.tick_params(labelsize=14, pad=2)
+
+        # Adjust the X-axis tick spacing and hide Z labels in the top view
+        if d_i == 0:
+            h_ax.xaxis.set_tick_params(pad=6)
+            for h_label in h_ax.zaxis.get_ticklabels():
+                h_label.set_visible(False)
+            h_ax.set_zlabel("")
+
+        # Plot the complete trajectory
+        h_ax.plot(
+            *m_trajectory_tot.T,
+            color="purple",
+            linewidth=1.2,
+            label="Trajectory"
+        )
+
+        # Plot the selected segment and retain its artist for updates
+        h_selected, = h_ax.plot(
+            *m_trajectory.T,
+            color="orange",
+            linewidth=2,
+            label="Selected segment"
+        )
+        l_selected_lines.append(h_selected)
+
+        # Mark the mission start and end
+        h_ax.scatter(*m_trajectory_tot[0], color="green", s=35, label="Start")
+        h_ax.scatter(*m_trajectory_tot[-1], color="red", s=35, label="End")
+
+        # Mark the selected segment endpoint
+        h_current, = h_ax.plot(
+            [m_trajectory[-1, 0]],
+            [m_trajectory[-1, 1]],
+            [m_trajectory[-1, 2]],
+            linestyle="none",
+            marker="o",
+            markersize=7,
+            color="orange"
+        )
+        l_current_points.append(h_current)
+
+        # Display the two-column legend in each 3D view
+        h_ax.legend(
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.92),
+            ncol=2,
+            fontsize=15,
+            frameon=False,
+            columnspacing=0.7,
+            handlelength=1.5
+        )
+
+    # Create the vertical sonar image only once
+    h_ax_sonar = h_fig.add_subplot(h_gs[3:6, 0:6])
+    h_im = h_ax_sonar.imshow(
+        m_sonar,
+        aspect="auto",
+        interpolation="none",
+        cmap="viridis",
+        extent=[d_start, d_end, v_range_seaking[-1], 0],
+        rasterized=True
+    )
+
+    # Set the sonar title, axes and tick sizes
+    h_ax_sonar.set_title("Vertical Sonar", fontsize=22, pad=12)
+    h_ax_sonar.set_xlabel("1 revolution every 201 points", fontsize=18)
+    h_ax_sonar.set_ylabel("Range (m)", fontsize=18)
+    h_ax_sonar.set_ylim(10, 0)
+    h_ax_sonar.set_yticks(np.arange(0, 11, 2))
+    h_ax_sonar.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+    h_ax_sonar.tick_params(axis="both", labelsize=18)
+
+    # Display the grid over the sonar measurements
+    h_ax_sonar.set_axisbelow(False)
+    h_ax_sonar.grid(True, color="white", alpha=0.30, linewidth=0.6)
+
+    # Create the sonar intensity colorbar only once
+    h_cbar = h_fig.colorbar(h_im, ax=h_ax_sonar, pad=0.02, fraction=0.025)
+    h_cbar.set_label("Sonar intensity (in dB)", fontsize=16)
+    h_cbar.ax.tick_params(labelsize=14)
+
+    # Create an image widget for displaying the rendered figure
+    h_image = widgets.Image(
+        format="png",
+        layout=widgets.Layout(width="100%", margin="0", padding="0")
+    )
 
     def update(d_index):
-        # Clear previous output
-        clear_output(wait=True)
+        # Select the new trajectory and sonar measurements
+        d_end = d_index + d_image_width
+        m_trajectory = m_trajectory_tot[d_index:d_end, :]
+        m_sonar = m_sonarReceivedIntensity_seaking_final[:, d_index:d_end]
 
-        d_image_width = 1400
-        d_start_micron = d_index
-        d_end_micron = d_start_micron + d_image_width
-        
-        # Create a 3D trajectory
-        m_trajectory = m_interp_pos_micron_final[d_start_micron:d_end_micron,:].copy()
-        m_trajectory[:,2] = -m_trajectory[:,2]
+        # Update the selected segment and endpoint in both 3D views
+        for h_selected, h_current in zip(l_selected_lines, l_current_points):
+            h_selected.set_data_3d(*m_trajectory.T)
+            h_current.set_data_3d(
+                [m_trajectory[-1, 0]],
+                [m_trajectory[-1, 1]],
+                [m_trajectory[-1, 2]]
+            )
 
-        m_trajectory_tot = m_interp_pos_micron_final.copy()
-        m_trajectory_tot[:,2] = -m_trajectory_tot[:,2]
+        # Update the sonar image and measurement coordinates
+        h_im.set_data(m_sonar)
+        h_im.set_extent([d_index, d_end, v_range_seaking[-1], 0])
+        h_ax_sonar.set_xlim(d_index, d_end)
+        h_ax_sonar.set_ylim(10, 0)
 
-        # Create the subplots
-        h_fig = plt.figure(figsize=(16, 9), facecolor='white')
-        h_gs = gridspec.GridSpec(6, 6, wspace=0.1, hspace=0.1)
-        
-        h_ax1 = plt.subplot(h_gs[0:3, 0:2])
-        h_ax1.axis('off')
-        plt.imshow(m_im)
-        
-        # Create the axes for the first 3D plot
-        h_ax = h_fig.add_subplot(h_gs[0:3, 2:4], projection="3d", proj_type="ortho")
+        # Render the updated figure into the image widget
+        h_buffer = BytesIO()
+        h_fig.savefig(
+            h_buffer,
+            format="png",
+            dpi=120,
+            bbox_inches="tight",
+            pad_inches=0.03
+        )
+        h_image.value = h_buffer.getvalue()
+        h_buffer.close()
 
-        t_colors = ("#FF6666", "#005533", "#1199EE")  # Colorblind-safe RGB
-
-        # Loop over x, y, z axes for the first 3D plot
-        for d_i, (h_axis, s_c) in enumerate(zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors)):
-            s_axlabel = h_axis.axis_name
-            h_axis.set_label_text(s_axlabel)
-            h_axis.label.set_color(s_c)
-            h_axis.line.set_color(s_c)
-            h_axis.set_tick_params(colors=s_c)
-
-        h_ax.view_init(elev=-90, azim=90, roll=-90)
-
-        # Add the total 3D trajectory
-        h_ax.plot(m_trajectory_tot[:, 0], m_trajectory_tot[:, 1], m_trajectory_tot[:, 2], label="Trajectory", color='purple')
-        h_ax.scatter(m_trajectory_tot[0, 0], m_trajectory_tot[0, 1], m_trajectory_tot[0, 2], color='green', label='Start')
-        h_ax.scatter(m_trajectory_tot[-1, 0], m_trajectory_tot[-1, 1], m_trajectory_tot[-1, 2], color='red', label='End')
-        h_ax.legend()
-
-        # Add the considered part in orange over the trajectory
-        h_ax.plot(m_trajectory[:, 0], m_trajectory[:, 1], m_trajectory[:, 2], color='orange')
-        h_ax.scatter(m_trajectory[0, 0], m_trajectory[0, 1], m_trajectory[0, 2], color='green')
-        h_ax.scatter(m_trajectory[-1, 0], m_trajectory[-1, 1], m_trajectory[-1, 2], color='red')
-
-        # Create the axes for the second 3D plot
-        h_ax = h_fig.add_subplot(h_gs[0:3, 4:6], projection="3d", proj_type="ortho")
-
-        for d_i, (h_axis, s_c) in enumerate(zip((h_ax.xaxis, h_ax.yaxis, h_ax.zaxis), t_colors)):
-            s_axlabel = h_axis.axis_name
-            h_axis.set_label_text(s_axlabel)
-            h_axis.label.set_color(s_c)
-            h_axis.line.set_color(s_c)
-            h_axis.set_tick_params(colors=s_c)
-
-        h_ax.view_init(elev=30, azim=45, roll=0)
-
-        # Add the total 3D trajectory
-        h_ax.plot(m_trajectory_tot[:, 0], m_trajectory_tot[:, 1], m_trajectory_tot[:, 2], label="Trajectory", color='purple')
-        h_ax.scatter(m_trajectory_tot[0, 0], m_trajectory_tot[0, 1], m_trajectory_tot[0, 2], color='green', label='Start')
-        h_ax.scatter(m_trajectory_tot[-1, 0], m_trajectory_tot[-1, 1], m_trajectory_tot[-1, 2], color='red', label='End')
-        h_ax.legend()
-
-        # Add the considered part in orange over the trajectory
-        h_ax.plot(m_trajectory[:, 0], m_trajectory[:, 1], m_trajectory[:, 2], color='orange')
-        h_ax.scatter(m_trajectory[0, 0], m_trajectory[0, 1], m_trajectory[0, 2], color='green')
-        h_ax.scatter(m_trajectory[-1, 0], m_trajectory[-1, 1], m_trajectory[-1, 2], color='red')
-
-        # Plot the sonar data
-        m_sonar_micron = m_sonarReceivedIntensity_micron_final[:, d_start_micron:d_end_micron].copy()
-
-        h_ax2 = plt.subplot(h_gs[3:6, 0:6])
-        h_ax2.set_title(" "*50 + "Vertical Sonar", {'fontsize': 24})
-        h_ax2.set_xlabel('1 revolution every 201 points', {'fontsize': 18})
-        h_ax2.set_ylabel('50 bins over 10 meters', {'fontsize': 18})
-        h_im = h_ax2.imshow(m_sonar_micron, aspect='auto', interpolation='none', 
-                            extent=[d_start_micron, d_end_micron, v_range_micron[-1], 0])
-
-        # Create a colorbar for the sonar data
-        h_cax = h_fig.add_axes([h_ax2.get_position().x1+0.01, h_ax2.get_position().y0, 0.02, h_ax2.get_position().height])
-        h_colorbar = plt.colorbar(h_im, cax=h_cax)
-        h_colorbar.ax.tick_params(labelsize=18)
-
-        # Show the figure
-        plt.show()
-
-        return h_fig
-
-    h_slider = widgets.IntSlider(min=95, max=97477-1400-1, step=200, value=95)
-
-    h_widget_seaking_trajectory = interactive(
-        update,
-        d_index=h_slider
+    # Create a slider that updates continuously while dragging
+    h_slider = widgets.IntSlider(
+        min=d_start,
+        max=d_n_points - d_image_width,
+        step=200,
+        value=d_start,
+        description="Index",
+        continuous_update=True,
+        layout=widgets.Layout(margin="0")
     )
-    
+
+    # Update existing artists when the slider value changes
+    def f_on_slider_change(h_change):
+        if h_change["name"] == "value":
+            update(h_change["new"])
+
+    h_slider.observe(f_on_slider_change, names="value")
+
+    # Arrange the slider and figure
+    h_widget_seaking_trajectory = widgets.VBox(
+        [h_slider, h_image],
+        layout=widgets.Layout(
+            gap="0px",
+            margin="0",
+            padding="0",
+            align_items="stretch"
+        )
+    )
+
+    # Render the initial figure and close the pyplot window
+    update(d_start)
+    plt.close(h_fig)
+
     return h_widget_seaking_trajectory
 
 # %% ../nbs/00_core.ipynb 78
@@ -4239,7 +4427,7 @@ def f_add_packages_to_all() -> None:
         'interact', 'widgets', 'interactive', 'IntSlider', 'os', 'subprocess', 
         'pd', 'R', 'Slerp', 'scipy', 'HTML', 'display', 'clear_output', 'Markdown', 'disk', 'rank', 'rgb2gray', 'data', 
         'filters', 'cmd', 'cli', 'warnings', 'pytest', 'Tuple', 'Optional', 
-        'List', 'Dict', 'Union', 'pickle', 'time', 'pio', 'zipfile', 'shutil', 'MaxNLocator', 're','Path'
+        'List', 'Dict', 'Union', 'pickle', 'time', 'pio', 'zipfile', 'shutil', 'MaxNLocator', 're', 'patheffects', 'BytesIO', 'Path'
     ]
     __all__.extend(l_packages)
 

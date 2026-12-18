@@ -3708,7 +3708,7 @@ def f_micron_with_trajectory(
     ::: {.callout-tip collapse=true}
     #### **Details on the interactive visualization**
 
-    1. **Trajectory**: The complete trajectory is purple, while the selected segment and its endpoint are orange. Mission start and end positions are green and red.
+    1. **Trajectory**: The complete trajectory is purple, while the selected segment and its endpoint are orange. AUV start and end positions are green and red.
 
     2. **Views**: Two orthographic projections show the trajectory from above and in perspective. Z tick labels are hidden in the top view.
 
@@ -3718,7 +3718,7 @@ def f_micron_with_trajectory(
 
     5. **Slider**: Each selection contains 1400 consecutive measurements. The slider advances by 200 indices.
 
-    6. **Updates**: The figure and its axes are created once. Slider changes update existing trajectory lines and sonar image data before rendering the new view.
+    6. **Updates**: The figure and its axes are created once. Slider changes update existing trajectory lines (with start and end points) and sonar image data before rendering the new view.
     :::
 
     **References**
@@ -3763,9 +3763,10 @@ def f_micron_with_trajectory(
         (h_gs[0:3, 4:6], 30, 45, 0)
     ]
 
-    # Store the plotted artists that will change with the slider
+    # Store the artists updated when the selected segment changes
     l_selected_lines = []
-    l_current_points = []
+    l_segment_starts = []
+    l_segment_ends = []
 
     for d_i, (h_position, d_elev, d_azim, d_roll) in enumerate(l_views):
         # Create the 3D view
@@ -3808,20 +3809,36 @@ def f_micron_with_trajectory(
         l_selected_lines.append(h_selected)
 
         # Mark the mission start and end
-        h_ax.scatter(*m_trajectory_tot[0], color="green", s=35, label="Start")
-        h_ax.scatter(*m_trajectory_tot[-1], color="red", s=35, label="End")
+        # h_ax.scatter(*m_trajectory_tot[0]*np.nan, color="green", s=35, label="Mission Start")
+        # h_ax.scatter(*m_trajectory_tot[-1]*np.nan, color="red", s=35, label="Mission End")
 
-        # Mark the current segment endpoint with an updateable 3D marker
-        h_current, = h_ax.plot(
+        # Mark the start of the selected segment
+        h_segment_start, = h_ax.plot(
+            [m_trajectory[0, 0]],
+            [m_trajectory[0, 1]],
+            [m_trajectory[0, 2]],
+            linestyle="none",
+            marker="o",
+            markersize=7,
+            color="green",
+            label="Start"
+        )
+        
+        # Mark the end of the selected segment
+        h_segment_end, = h_ax.plot(
             [m_trajectory[-1, 0]],
             [m_trajectory[-1, 1]],
             [m_trajectory[-1, 2]],
             linestyle="none",
             marker="o",
             markersize=7,
-            color="orange"
+            color="red",
+            label="End"
         )
-        l_current_points.append(h_current)
+        
+        # Retain the markers for subsequent slider updates
+        l_segment_starts.append(h_segment_start)
+        l_segment_ends.append(h_segment_end)
 
         # Display the legend above each 3D view
         h_ax.legend(
@@ -3875,14 +3892,11 @@ def f_micron_with_trajectory(
         m_trajectory = m_trajectory_tot[d_index:d_end, :]
         m_sonar = m_sonarReceivedIntensity_micron_final[:, d_index:d_end]
 
-        # Update the selected trajectory and its endpoint in both 3D views
-        for h_selected, h_current in zip(l_selected_lines, l_current_points):
+        # Update the selected trajectory and its endpoints in both 3D views
+        for h_selected, h_segment_start, h_segment_end in zip(l_selected_lines, l_segment_starts, l_segment_ends):
             h_selected.set_data_3d(*m_trajectory.T)
-            h_current.set_data_3d(
-                [m_trajectory[-1, 0]],
-                [m_trajectory[-1, 1]],
-                [m_trajectory[-1, 2]]
-            )
+            h_segment_start.set_data_3d(*m_trajectory[:1, :].T)
+            h_segment_end.set_data_3d(*m_trajectory[-1:, :].T)
 
         # Update the existing sonar image and its horizontal coordinates
         h_im.set_data(m_sonar)
@@ -3976,12 +3990,12 @@ def f_seaking_with_trajectory(
     #### **Details on the trajectory and sonar representation**
 
     1. **Trajectory**: The complete trajectory is purple, the selected segment
-       is orange, and the mission start and end positions are green and red.
+       is orange (with start and ends points in green and red)
 
-    2. **Views**: Two orthographic projections display the trajectory from
+    2. **Views**: Two orthographic projections display the trajectory from end
        above and in perspective. Z tick labels are hidden in the top view.
 
-    3. **Coordinates**: The vertical coordinate is inverted for display,
+    3. **Coordinates**: The vertical coordinate is inverted for display,;
        following the original implementation.
 
     4. **Sonar**: The selected SeaKing measurements are displayed using
@@ -4036,9 +4050,10 @@ def f_seaking_with_trajectory(
         (h_gs[0:3, 4:6], 30, 45, 0)
     ]
 
-    # Store the artists that will change with the slider
+    # Store the artists updated when the selected segment changes
     l_selected_lines = []
-    l_current_points = []
+    l_segment_starts = []
+    l_segment_ends = []
 
     for d_i, (h_position, d_elev, d_azim, d_roll) in enumerate(l_views):
         # Create the 3D view
@@ -4081,22 +4096,36 @@ def f_seaking_with_trajectory(
         l_selected_lines.append(h_selected)
 
         # Mark the mission start and end
-        h_ax.scatter(*m_trajectory_tot[0], color="green", s=35, label="Start")
-        h_ax.scatter(*m_trajectory_tot[-1], color="red", s=35, label="End")
+        # h_ax.scatter(*m_trajectory_tot[0], color="green", s=35, label="Start")
+        # h_ax.scatter(*m_trajectory_tot[-1], color="red", s=35, label="End")
 
-        # Mark the selected segment endpoint
-        h_current, = h_ax.plot(
+        # Mark the start of the selected segment
+        h_segment_start, = h_ax.plot(
+            [m_trajectory[0, 0]],
+            [m_trajectory[0, 1]],
+            [m_trajectory[0, 2]],
+            linestyle="none",
+            marker="o",
+            markersize=7,
+            color="green",
+             label="Start")
+        
+        # Mark the end of the selected segment
+        h_segment_end, = h_ax.plot(
             [m_trajectory[-1, 0]],
             [m_trajectory[-1, 1]],
             [m_trajectory[-1, 2]],
             linestyle="none",
             marker="o",
             markersize=7,
-            color="orange"
-        )
-        l_current_points.append(h_current)
+            color="red", 
+            label="End")
+        
+        # Retain the markers for subsequent slider updates
+        l_segment_starts.append(h_segment_start)
+        l_segment_ends.append(h_segment_end)
 
-        # Display the two-column legend in each 3D view
+        # Display the legend above each 3D view
         h_ax.legend(
             loc="lower center",
             bbox_to_anchor=(0.5, 0.92),
@@ -4148,14 +4177,11 @@ def f_seaking_with_trajectory(
         m_trajectory = m_trajectory_tot[d_index:d_end, :]
         m_sonar = m_sonarReceivedIntensity_seaking_final[:, d_index:d_end]
 
-        # Update the selected segment and endpoint in both 3D views
-        for h_selected, h_current in zip(l_selected_lines, l_current_points):
+        # Update the selected trajectory and its endpoints in both 3D views
+        for h_selected, h_segment_start, h_segment_end in zip(l_selected_lines, l_segment_starts, l_segment_ends):
             h_selected.set_data_3d(*m_trajectory.T)
-            h_current.set_data_3d(
-                [m_trajectory[-1, 0]],
-                [m_trajectory[-1, 1]],
-                [m_trajectory[-1, 2]]
-            )
+            h_segment_start.set_data_3d(*m_trajectory[:1, :].T)
+            h_segment_end.set_data_3d(*m_trajectory[-1:, :].T)
 
         # Update the sonar image and measurement coordinates
         h_im.set_data(m_sonar)

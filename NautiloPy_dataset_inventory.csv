@@ -1,0 +1,33 @@
+Variable,Python type,Shape,Dtype,Elements,Array bytes,File bytes,Array size,File size
+d_range_max_micron,float,,,,,21,,21.00 B
+d_range_max_seaking,float,,,,,21,,21.00 B
+d_range_min_micron,float,,,,,21,,21.00 B
+d_range_min_seaking,float,,,,,21,,21.00 B
+m_beam_data_micron,ndarray,"(397, 45587)",float64,18098039.0,144784312.0,144784476,138.08 MiB,138.08 MiB
+m_beam_data_micron_clean,ndarray,"(397, 45587)",float64,18098039.0,144784312.0,144784476,138.08 MiB,138.08 MiB
+m_beam_data_micron_clean_hyst,ndarray,"(397, 45587)",float64,18098039.0,144784312.0,144784476,138.08 MiB,138.08 MiB
+m_beam_data_seaking,ndarray,"(50, 97477)",float64,4873850.0,38990800.0,38990965,37.18 MiB,37.18 MiB
+m_beam_data_seaking_clean,ndarray,"(50, 97477)",float64,4873850.0,38990800.0,38990965,37.18 MiB,37.18 MiB
+m_beam_data_seaking_clean_hyst,ndarray,"(50, 97477)",float64,4873850.0,38990800.0,38990965,37.18 MiB,37.18 MiB
+m_xyz_pos,ndarray,"(21843, 3)",float64,65529.0,524232.0,524395,511.95 KiB,512.10 KiB
+m_xyz_pos_micron,ndarray,"(45587, 3)",float64,136761.0,1094088.0,1094251,1.04 MiB,1.04 MiB
+m_xyz_pos_seaking,ndarray,"(97477, 3)",float64,292431.0,2339448.0,2339613,2.23 MiB,2.23 MiB
+m_xyz_velocity_dvl,ndarray,"(5564, 3)",float64,16692.0,133536.0,133699,130.41 KiB,130.57 KiB
+m_ypr,ndarray,"(21843, 3)",float64,65529.0,524232.0,524395,511.95 KiB,512.10 KiB
+m_ypr_micron,ndarray,"(45587, 3)",float64,136761.0,1094088.0,1094251,1.04 MiB,1.04 MiB
+m_ypr_seaking,ndarray,"(97477, 3)",float64,292431.0,2339448.0,2339613,2.23 MiB,2.23 MiB
+v_altitude_dvl,ndarray,"(5564,)",float64,5564.0,44512.0,44664,43.47 KiB,43.62 KiB
+v_angles_rad_micron,ndarray,"(45587,)",float64,45587.0,364696.0,364857,356.15 KiB,356.31 KiB
+v_angles_rad_seaking,ndarray,"(97477,)",float64,97477.0,779816.0,779979,761.54 KiB,761.70 KiB
+v_depth,ndarray,"(19553,)",float64,19553.0,156424.0,156585,152.76 KiB,152.92 KiB
+v_offset_xyz_pos_micron,ndarray,"(3,)",float64,3.0,24.0,172,24.00 B,172.00 B
+v_offset_xyz_pos_seaking,ndarray,"(3,)",float64,3.0,24.0,172,24.00 B,172.00 B
+v_offset_ypr_micron,ndarray,"(3,)",float64,3.0,24.0,172,24.00 B,172.00 B
+v_offset_ypr_seaking,ndarray,"(3,)",float64,3.0,24.0,172,24.00 B,172.00 B
+v_range_micron,ndarray,"(397,)",float64,397.0,3176.0,3328,3.10 KiB,3.25 KiB
+v_range_seaking,ndarray,"(50,)",float64,50.0,400.0,551,400.00 B,551.00 B
+v_timestamp,ndarray,"(21843,)",float64,21843.0,174744.0,174905,170.65 KiB,170.81 KiB
+v_timestamp_depth,ndarray,"(19553,)",float64,19553.0,156424.0,156585,152.76 KiB,152.92 KiB
+v_timestamp_dvl,ndarray,"(5564,)",float64,5564.0,44512.0,44664,43.47 KiB,43.62 KiB
+v_timestamp_micron,ndarray,"(45587,)",float64,45587.0,364696.0,364857,356.15 KiB,356.31 KiB
+v_timestamp_seaking,ndarray,"(97477,)",float64,97477.0,779816.0,779979,761.54 KiB,761.70 KiB

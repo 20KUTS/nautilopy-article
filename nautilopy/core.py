@@ -2921,6 +2921,7 @@ def f_plot_horizontal_sonar(
     d_image_width: int,
     v_range_micron: np.ndarray,
     v_figsize: tuple = (16, 6),
+    s_title: str = "Horizontal Sonar",
     s_colorbar_label: str = "Sonar intensity (in dB)"
 ) -> None:
     r"""
@@ -2937,6 +2938,7 @@ def f_plot_horizontal_sonar(
      \ \  - `d_image_width`: Integer specifying the number of measurements  
      \ \  - `v_range_micron`: numpy.ndarray of range values in meters  
      \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_title`: String used for the title label
      \ \  - `s_colorbar_label`: String used for the colorbar label  
 
     **Returns**  
@@ -2949,7 +2951,7 @@ def f_plot_horizontal_sonar(
     d_image_width = 1000
     m_sonar = m_beam_data_micron[:, d_start_micron:d_start_micron + d_image_width]
 
-    f_plot_horizontal_sonar2(
+    f_plot_horizontal_sonar(
         m_sonar, d_start_micron, d_image_width, v_range_micron
     )
     plt.show()
@@ -2989,13 +2991,16 @@ def f_plot_horizontal_sonar(
                        extent=[d_start_micron, d_end_micron, v_range_micron[-1], 0],
                        rasterized=True)
 
-    # Display measurement indices and range increasing downward
+    # Display six measurement index labels, including the start and end boundaries
+    h_ax.set_xticks(np.linspace(d_start_micron, d_end_micron, 6, dtype=int))
     h_ax.set_xlim(d_start_micron, d_end_micron)
-    h_ax.set_ylim(20, 0)
+    
+    # Display range increasing downward, with labels every 5 m
     h_ax.set_yticks(np.arange(0, 21, 5))
+    h_ax.set_ylim(20, 0)
 
     # Set the title, axis labels and tick sizes
-    h_ax.set_title("Horizontal Sonar", fontsize=d_title_size, pad=12)
+    h_ax.set_title(s_title, fontsize=d_title_size, pad=12)
     h_ax.set_xlabel("1 revolution every 200 points", fontsize=d_label_size)
     h_ax.set_ylabel("Range (m)", fontsize=d_label_size)
     h_ax.tick_params(axis="both", labelsize=d_tick_size)
@@ -3017,6 +3022,7 @@ def f_plot_vertical_sonar(
     d_image_width: int,
     v_range_seaking: np.ndarray,
     v_figsize: tuple = (16, 6),
+    s_title:str = "Vertical Sonar",
     s_colorbar_label: str = "Sonar intensity (in dB)"
 ) -> None:
     r"""
@@ -3033,6 +3039,7 @@ def f_plot_vertical_sonar(
      \ \  - `d_image_width`: Integer specifying the number of measurements  
      \ \  - `v_range_seaking`: numpy.ndarray of range values in meters  
      \ \  - `v_figsize`: tuple containing the figure dimensions in inches  
+     \ \  - `s_title`: String used for the title of the figure
      \ \  - `s_colorbar_label`: String used for the colorbar label  
 
     **Returns**  
@@ -3045,7 +3052,7 @@ def f_plot_vertical_sonar(
     d_image_width = 1000
     m_sonar = m_beam_data_seaking[:, d_start_seaking:d_start_seaking + d_image_width]
 
-    f_plot_vertical_sonar2(
+    f_plot_vertical_sonar(
         m_sonar, d_start_seaking, d_image_width, v_range_seaking
     )
     plt.show()
@@ -3085,14 +3092,17 @@ def f_plot_vertical_sonar(
                        extent=[d_start_seaking, d_end_seaking, v_range_seaking[-1], 0],
                        rasterized=True)
 
-    # Display measurement indices and range increasing downward
+    # Display six measurement index labels, including the start and end boundaries
+    h_ax.set_xticks(np.linspace(d_start_seaking, d_end_seaking, 6, dtype=int))
     h_ax.set_xlim(d_start_seaking, d_end_seaking)
-    h_ax.set_ylim(10, 0)
+    
+    # Display range increasing downward, with labels every 5 m
     h_ax.set_yticks(np.arange(0, 11, 2))
+    h_ax.set_ylim(10, 0)
 
     # Set the title, axis labels and tick sizes
-    h_ax.set_title("Vertical Sonar", fontsize=d_title_size, pad=12)
-    h_ax.set_xlabel("Sonar measurement index", fontsize=d_label_size)
+    h_ax.set_title(s_title, fontsize=d_title_size, pad=12)
+    h_ax.set_xlabel("1 revolution every 201 points", fontsize=d_label_size)
     h_ax.set_ylabel("Range (m)", fontsize=d_label_size)
     h_ax.tick_params(axis="both", labelsize=d_tick_size)
 

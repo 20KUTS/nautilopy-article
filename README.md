@@ -1,7 +1,7 @@
 # Nautilopy: 3D Underwater Cave Mapping with Sonar Technology
-**Authors:** Thomas Guilment, Gabriele Morra, Leonardo Macelloni, and Marco D'Emidio
+**Authors:** Thomas Guilment, Gabriele Morra, and Leonardo Macelloni
 
-![](./img/Logo_nautilopy_tiny.png)
+![](./img/Logo_nautilopy_tiny_v2.png)
 
 ## Run the Project
 
